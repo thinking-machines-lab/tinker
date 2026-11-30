@@ -580,8 +580,8 @@ class RestClient(TelemetryProvider):
 
         Experimental: this API may change or be removed in any release.
 
-        Load the checkpoint into a training client of the same base model and LoRA config
-        with `load_state` (weights only).
+        Start a training client from the checkpoint with
+        `ServiceClient.create_training_client_from_state` (weights only).
 
         Args:
         - `upload_id`: The `upload_id` of `external_weights_upload_start`'s result

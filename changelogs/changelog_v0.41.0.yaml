@@ -1,0 +1,10 @@
+New: []
+Changes: []
+Fixed: []
+Deprecations: []
+Breaking changes:
+  - >-
+    `TrainingClient.load_state*()`, deprecated since 0.36.0, is removed. Create a new client using [`ServiceClient.create_training_client_from_state()`](https://tinker-docs.thinkingmachines.ai/tinker/api-reference/serviceclient/#create_training_client_from_state)
+    or [`create_training_client_from_state_with_optimizer()`](https://tinker-docs.thinkingmachines.ai/tinker/api-reference/serviceclient/#create_training_client_from_state_with_optimizer)
+    instead. `LoadWeightsRequest` no longer has `model_id` or `seq_id` fields.
+Dependencies: []
