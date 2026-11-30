@@ -163,46 +163,6 @@ class BackcompatTrainingClientFuture(BackcompatClientFuture[TrainingClient], Tra
         "it, to get the TrainingClient first",
         category=FutureWarning,
     )
-    def load_state(self, *args: Any, **kwargs: Any) -> APIFuture[types.LoadWeightsResponse]:
-        return self._awaited_client().load_state(*args, **kwargs)
-
-    @deprecated(
-        "Using the future as the TrainingClient is deprecated; call .result() on it, or await "
-        "it, to get the TrainingClient first",
-        category=FutureWarning,
-    )
-    async def load_state_async(
-        self, *args: Any, **kwargs: Any
-    ) -> APIFuture[types.LoadWeightsResponse]:
-        return await (await self._awaited_client_async()).load_state_async(*args, **kwargs)
-
-    @deprecated(
-        "Using the future as the TrainingClient is deprecated; call .result() on it, or await "
-        "it, to get the TrainingClient first",
-        category=FutureWarning,
-    )
-    def load_state_with_optimizer(
-        self, *args: Any, **kwargs: Any
-    ) -> APIFuture[types.LoadWeightsResponse]:
-        return self._awaited_client().load_state_with_optimizer(*args, **kwargs)
-
-    @deprecated(
-        "Using the future as the TrainingClient is deprecated; call .result() on it, or await "
-        "it, to get the TrainingClient first",
-        category=FutureWarning,
-    )
-    async def load_state_with_optimizer_async(
-        self, *args: Any, **kwargs: Any
-    ) -> APIFuture[types.LoadWeightsResponse]:
-        return await (await self._awaited_client_async()).load_state_with_optimizer_async(
-            *args, **kwargs
-        )
-
-    @deprecated(
-        "Using the future as the TrainingClient is deprecated; call .result() on it, or await "
-        "it, to get the TrainingClient first",
-        category=FutureWarning,
-    )
     def save_weights_for_sampler(
         self, *args: Any, **kwargs: Any
     ) -> APIFuture[types.SaveWeightsForSamplerResponse]:

@@ -1661,22 +1661,16 @@ Server-allocated id, unique among the sampling session's clients (the original c
 class LoadWeightsRequest(StrictBase)
 ```
 
-#### `model_id`
-
-Legacy addressing: a load right after create_model (with seq_id 1).
-Set together with seq_id, and mutually exclusive with session_id.
-
 #### `session_id`
 
-Create-via-load addressing: the load is the model's first request
-(seq id 0, no create_model). Set together with model_seq_id; mirrors
+The load is the model's first request and creates it. Mirrors
 CreateModelRequest minus lora_config, which the server derives from the
 checkpoint.
 
 #### `base_model`
 
-Optional base model override for create-via-load; must be compatible
-with the checkpoint's base model (e.g. a different context length).
+Optional base model override; must be compatible with the checkpoint's
+base model (e.g. a different context length).
 
 #### `user_metadata`
 
