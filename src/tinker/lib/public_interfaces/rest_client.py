@@ -549,20 +549,13 @@ class RestClient(TelemetryProvider):
                     return await client.weights.external_upload_start(request=request)
 
             response = await self.holder.execute_with_retries(_send_request)
-            if response.urls_v2 is not None:
-                urls = {
+            return types.ExternalWeightsUploadStartResult(
+                upload_id=response.upload_id,
+                urls={
                     name: types.UploadURL(url=url.url, headers=url.headers)
                     for name, url in response.urls_v2.items()
-                }
-            elif response.urls is not None:
-                urls = {
-                    name: types.UploadURL(url=url, headers={})
-                    for name, url in response.urls.items()
-                }
-            else:
-                raise ValueError(f"Upload {response.upload_id} has no URLs")
-            return types.ExternalWeightsUploadStartResult(
-                upload_id=response.upload_id, urls=urls, expires=response.expires
+                },
+                expires=response.expires,
             )
 
         return self.holder.run_coroutine_threadsafe(_start_async())

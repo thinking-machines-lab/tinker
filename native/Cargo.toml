@@ -21,10 +21,32 @@ python-extension = ["pyo3/extension-module"]
 
 # This crate builds on its own, so dependency versions are explicit here.
 [dependencies]
+bytes = "1.10"
 # Only for `FutureExt::catch_unwind`, which turns a panicking future into an error.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# Reads claims only (`dangerous::insecure_decode`), so no crypto backend is enabled.
+jsonwebtoken = { version = "10.3", default-features = false }
 pyo3 = "0.29"
-tokio = { version = "1.47", default-features = false, features = ["rt-multi-thread", "sync"] }
+# Trust both the bundled Mozilla roots and the OS store, like the SDK's HTTP transport:
+# minimal containers have no system certificates, and corporate TLS interception is
+# only in the system store. reqwest's own rustls provider (ring) builds on every
+# platform the wheel ships for without an extra toolchain.
+reqwest = { version = "0.12", default-features = false, features = [
+    "http2",
+    "rustls-tls-webpki-roots",
+    "rustls-tls-native-roots",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.47", default-features = false, features = ["process", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+# The in-process server the HTTP tests run against.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+# Encodes the JWTs the tests mint.
+base64 = { version = "0.22", default-features = false, features = ["std"] }
+# `test-util` pauses the clock, so the tests decide how much time passes.
+tokio = { version = "1.47", features = ["macros", "net", "test-util"] }
 
 [target.'cfg(unix)'.dev-dependencies]
 # For the fork test of the runtime.

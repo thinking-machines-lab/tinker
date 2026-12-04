@@ -1,0 +1,11 @@
+New: []
+Changes:
+  - >-
+    `tinker checkpoint download` and `tinker checkpoint push-hf` accept sampler checkpoints
+    (`tinker://<run-id>/sampler_weights/<name>`). Like a training checkpoint, a sampler
+    checkpoint is exported through a temporary external weights checkpoint, which starts a
+    training session on its base model.
+Fixed: []
+Deprecations: []
+Breaking changes: []
+Dependencies: []

@@ -16,6 +16,9 @@ class ClientConfigResponse(BaseModel):
     credential_default_source: str = "api_key"
     sample_dispatch_bytes_semaphore_size: int = 10 * 1024 * 1024
     inflight_response_bytes_semaphore_size: int = 50 * 1024 * 1024
+    image_asset_pointers_enabled: bool = False
+    """Whether the authenticated client can send image asset pointers."""
+
     parallel_fwdbwd_chunks: bool = True
     proto_compress_fwdbwd: bool = False
     """When true, the SDK zstd-compresses the proto fwd/bwd request body and
