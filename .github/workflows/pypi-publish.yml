@@ -113,6 +113,10 @@ jobs:
           python-version: "3.11"
       - name: Build wheel
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        env:
+          # The manylinux2014 aarch64 cross compiler (GCC 4.8) does not define __ARM_ARCH,
+          # which ring's assembly requires. Only the Linux aarch64 target reads this.
+          CFLAGS_aarch64_unknown_linux_gnu: "-D__ARM_ARCH=8"
         with:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
