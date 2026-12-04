@@ -3,7 +3,7 @@
 This module implements the 'tinker checkpoint' commands, including:
 - list: List all checkpoints or checkpoints for a specific run
 - info: Show details of a specific checkpoint
-- download: Download training and external weights checkpoints
+- download: Download training, sampler and external weights checkpoints
 """
 
 from typing import TYPE_CHECKING, Any, Dict, List, Literal
@@ -23,12 +23,12 @@ from ..exceptions import TinkerCliError
 from ..output import OutputBase, format_bool, format_size, format_timestamp
 
 _DOWNLOADABLE_PATH_HINT = (
-    "Only training (tinker://run-id/weights/name) and external weights "
-    "(tinker://run-id/external_weights/name) checkpoints can be downloaded."
+    "Training (tinker://run-id/weights/name), sampler (tinker://run-id/sampler_weights/name) "
+    "and external weights (tinker://run-id/external_weights/name) checkpoints can be downloaded."
 )
 
-# Lifetime of the temporary external weights export a training checkpoint is downloaded
-# through; renewed whenever download URLs are re-signed.
+# Lifetime of the temporary external weights export a training or sampler checkpoint is
+# downloaded through; renewed whenever download URLs are re-signed.
 _TEMPORARY_EXPORT_TTL_SECONDS = 3600
 
 
@@ -538,10 +538,6 @@ def _parse_downloadable_path(tinker_path: str) -> "ParsedCheckpointTinkerPath":
         parsed = ParsedCheckpointTinkerPath.from_tinker_path(tinker_path)
     except ValueError as e:
         raise TinkerCliError(f"Invalid checkpoint path: {e}", _DOWNLOADABLE_PATH_HINT) from e
-    if parsed.checkpoint_type == "sampler":
-        raise TinkerCliError(
-            f"Sampler checkpoints cannot be downloaded: {tinker_path}", _DOWNLOADABLE_PATH_HINT
-        )
     return parsed
 
 
@@ -553,10 +549,10 @@ def _download_checkpoint(
     show_progress: bool,
     format: str,
 ) -> int:
-    """Download a training or external weights checkpoint into dest_dir.
+    """Download a training, sampler or external weights checkpoint into dest_dir.
 
-    A training checkpoint is loaded into a new training run and exported as temporary
-    external weights, which are deleted after the download.
+    A training or sampler checkpoint is loaded into a new training run and exported as
+    temporary external weights, which are deleted after the download.
 
     Returns the total number of bytes downloaded.
     """
@@ -1190,14 +1186,16 @@ def download(
     output: str | None,
     force: bool,
 ) -> None:
-    """Download a training or external weights checkpoint.
+    """Download a training, sampler or external weights checkpoint.
 
     CHECKPOINT_PATH must be a training checkpoint path
-    (e.g., tinker://run-id/weights/final, from TrainingClient.save_state()) or an
-    external weights path (e.g., tinker://run-id/external_weights/final, from
-    TrainingClient.save_weights_external()). A training checkpoint is exported
-    through a temporary external weights checkpoint, which starts a training
-    session on its base model; the export is deleted after the download.
+    (e.g., tinker://run-id/weights/final, from TrainingClient.save_state()), a
+    sampler checkpoint path (e.g., tinker://run-id/sampler_weights/final, from
+    TrainingClient.save_weights_for_sampler()) or an external weights path
+    (e.g., tinker://run-id/external_weights/final, from
+    TrainingClient.save_weights_external()). A training or sampler checkpoint is
+    exported through a temporary external weights checkpoint, which starts a
+    training session on its base model; the export is deleted after the download.
 
     Downloads the checkpoint files into a dedicated directory named after the
     checkpoint ID. Files of an age-encrypted checkpoint keep their .age suffix;
@@ -1208,6 +1206,9 @@ def download(
 
         # Creates ./run-123_weights_final/ with checkpoint files
         tinker checkpoint download tinker://run-123/weights/final
+
+        # Creates ./run-123_sampler_weights_final/ with checkpoint files
+        tinker checkpoint download tinker://run-123/sampler_weights/final
 
         # Creates ./models/run-123_external_weights_final/ with checkpoint files
         tinker checkpoint download tinker://run-123/external_weights/final --output ./models/
@@ -1323,8 +1324,9 @@ def push_hf(
 ) -> None:
     """Upload a checkpoint to the Hugging Face Hub as a PEFT adapter.
 
-    CHECKPOINT_PATH must be a training (tinker://run-id/weights/final) or external
-    weights (tinker://run-id/external_weights/final) checkpoint path.
+    CHECKPOINT_PATH must be a training (tinker://run-id/weights/final), sampler
+    (tinker://run-id/sampler_weights/final) or external weights
+    (tinker://run-id/external_weights/final) checkpoint path.
     """
     client = create_rest_client()
     repo_id_out = _export_checkpoint_to_hub(

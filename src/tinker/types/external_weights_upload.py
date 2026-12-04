@@ -77,9 +77,7 @@ class ExternalWeightsUploadStartResponse(BaseModel):
     server to the SDK; never stored."""
 
     upload_id: str
-    # Servers send `urls_v2` to SDKs that support it, and older servers only `urls`.
-    urls: dict[str, str] | None = None
-    urls_v2: dict[str, ExternalWeightsUploadURL] | None = None
+    urls_v2: dict[str, ExternalWeightsUploadURL]
     expires: datetime.datetime
 
 

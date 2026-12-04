@@ -770,6 +770,10 @@ Server-side feature flags resolved for this caller.
 Uses BaseModel (extra="ignore") so new flags from the server are
 silently dropped until the SDK adds fields for them.
 
+#### `image_asset_pointers_enabled`
+
+Whether the authenticated client can send image asset pointers.
+
 #### `proto_compress_fwdbwd`
 
 When true, the SDK zstd-compresses the proto fwd/bwd request body and
