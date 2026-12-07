@@ -1035,10 +1035,13 @@ class TrainingClient(TelemetryProvider):
         ```
         """
 
+        # Reserve the request id now, so the save runs before requests made after this call.
+        save_future = self._save_weights_for_sampler_impl(
+            name, ttl_seconds, user_metadata, "snapshot"
+        )
+
         async def _save_weights_for_sampler_async() -> types.SaveWeightsForSamplerResponse:
-            result = await self._save_weights_for_sampler_impl(
-                name, ttl_seconds, user_metadata, "snapshot"
-            )
+            result = await save_future
             assert isinstance(result, types.SaveWeightsForSamplerResponse)
             return result
 
