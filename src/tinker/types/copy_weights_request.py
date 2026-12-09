@@ -22,6 +22,3 @@ class CopyWeightsRequest(StrictBase):
 
     ttl_seconds: Optional[int] = None
     """Seconds until the copy expires, 1 hour (3600) to 10 years. Source expiry is not inherited."""
-
-    weights_access_token: Optional[str] = None
-    """Optional access token for copying weights under a different account."""

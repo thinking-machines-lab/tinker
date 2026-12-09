@@ -427,7 +427,6 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
         options: FinalRequestOptions,
         *,
         retries_taken: int = 0,
-        extra_headers_secret: Mapping[str, str] | None = None,
     ) -> httpx.Request:
         if log.isEnabledFor(logging.DEBUG):
             log.debug(
@@ -448,8 +447,6 @@ class BaseClient(Generic[_HttpxClientT, _DefaultStreamT]):
                 )
 
         headers = self._build_headers(options, retries_taken=retries_taken)
-        if extra_headers_secret is not None:
-            headers.update(extra_headers_secret)
         params = _merge_mappings(self.default_query, options.params)
         content_type = headers.get("Content-Type")
         files = options.files
@@ -941,7 +938,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         cast_to: Type[ResponseT],
         options: FinalRequestOptions,
         *,
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: Literal[False] = False,
     ) -> ResponseT: ...
 
@@ -951,7 +947,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         cast_to: Type[ResponseT],
         options: FinalRequestOptions,
         *,
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: Literal[True],
         stream_cls: type[_AsyncStreamT],
     ) -> _AsyncStreamT: ...
@@ -962,7 +957,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         cast_to: Type[ResponseT],
         options: FinalRequestOptions,
         *,
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: bool,
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT: ...
@@ -972,7 +966,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         cast_to: Type[ResponseT],
         options: FinalRequestOptions,
         *,
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: bool = False,
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT:
@@ -1000,9 +993,7 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
             options = await self._prepare_options(options)
 
             remaining_retries = max_retries - retries_taken
-            request = self._build_request(
-                options, retries_taken=retries_taken, extra_headers_secret=extra_headers_secret
-            )
+            request = self._build_request(options, retries_taken=retries_taken)
             await self._prepare_request(request)
 
             kwargs: HttpxSendArgs = {}
@@ -1238,7 +1229,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         body: Body | None = None,
         files: RequestFiles | None = None,
         options: RequestOptions = {},
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: Literal[False] = False,
     ) -> ResponseT: ...
 
@@ -1251,7 +1241,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         body: Body | None = None,
         files: RequestFiles | None = None,
         options: RequestOptions = {},
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: Literal[True],
         stream_cls: type[_AsyncStreamT],
     ) -> _AsyncStreamT: ...
@@ -1265,7 +1254,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         body: Body | None = None,
         files: RequestFiles | None = None,
         options: RequestOptions = {},
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: bool,
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT: ...
@@ -1278,7 +1266,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
         body: Body | None = None,
         files: RequestFiles | None = None,
         options: RequestOptions = {},
-        extra_headers_secret: Mapping[str, str] | None = None,
         stream: bool = False,
         stream_cls: type[_AsyncStreamT] | None = None,
     ) -> ResponseT | _AsyncStreamT:
@@ -1295,7 +1282,6 @@ class AsyncAPIClient(BaseClient[httpx.AsyncClient, AsyncStream[Any]]):
             opts,
             stream=stream,
             stream_cls=stream_cls,
-            extra_headers_secret=extra_headers_secret,
         )
 
     async def patch(

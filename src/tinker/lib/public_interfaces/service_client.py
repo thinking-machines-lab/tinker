@@ -388,7 +388,6 @@ class ServiceClient(TelemetryProvider):
         optimizer_config: types.OptimizerConfig | None,
         base_model: str | None,
         user_metadata: dict[str, str] | None,
-        weights_access_token: str | None,
     ) -> AwaitableConcurrentFuture[TrainingClient]:
         """Create a TrainingClient loaded from `path` with one LoadWeightsRequest: with the
         checkpoint's optimizer state (and optimizer) when `optimizer` is set, else with
@@ -412,7 +411,6 @@ class ServiceClient(TelemetryProvider):
                     path=path,
                     optimizer=optimizer,
                     optimizer_config=optimizer_config,
-                    weights_access_token=weights_access_token,
                 )
                 with self.holder.aclient(ClientConnectionPoolType.TRAIN) as client:
                     return await client.weights.load(request=request)
@@ -444,7 +442,6 @@ class ServiceClient(TelemetryProvider):
         path: str,
         *,
         ttl_seconds: int | None = None,
-        weights_access_token: str | None = None,
     ) -> APIFuture[str]:
         """Copy weights into this client's project, using a new session.
 
@@ -456,8 +453,6 @@ class ServiceClient(TelemetryProvider):
         - `path`: Tinker path of the weights to copy
         - `ttl_seconds`: Seconds until the copy expires, between 1 hour (3600) and 10 years,
           or None for no expiry
-        - `weights_access_token`: Optional access token for copying weights readable
-          under a different account
 
         Returns:
         - A future for the tinker path of the copy. Await it, or call `.result()`.
@@ -473,7 +468,6 @@ class ServiceClient(TelemetryProvider):
             path,
             destination_project_id=self._project_id,
             ttl_seconds=ttl_seconds,
-            weights_access_token=weights_access_token,
         )
 
     def create_training_client_from_state(
@@ -481,7 +475,6 @@ class ServiceClient(TelemetryProvider):
         path: str,
         base_model: str | None = None,
         user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None,
         optimizer: types.OptimizerConfig | None = None,
     ) -> BackcompatTrainingClientFuture:
         """Create a TrainingClient from saved model weights.
@@ -494,7 +487,6 @@ class ServiceClient(TelemetryProvider):
         - `base_model`: Optional override of the checkpoint's base model; must be
           compatible with it (e.g. a different context length)
         - `user_metadata`: Optional metadata to attach to the new training run
-        - `weights_access_token`: Optional access token for loading checkpoints under a different account.
         - `optimizer`: Optimizer for the new training run; defaults to Adam.
 
         Returns:
@@ -519,7 +511,6 @@ class ServiceClient(TelemetryProvider):
                 optimizer_config=optimizer,
                 base_model=base_model,
                 user_metadata=user_metadata,
-                weights_access_token=weights_access_token,
             ),
         )
 
@@ -535,7 +526,6 @@ class ServiceClient(TelemetryProvider):
         path: str,
         base_model: str | None = None,
         user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None,
         optimizer: types.OptimizerConfig | None = None,
     ) -> TrainingClient:
         """Deprecated: use `await service_client.create_training_client_from_state(...)`, which
@@ -545,7 +535,6 @@ class ServiceClient(TelemetryProvider):
             path,
             base_model=base_model,
             user_metadata=user_metadata,
-            weights_access_token=weights_access_token,
             optimizer=optimizer,
         )
 
@@ -554,7 +543,6 @@ class ServiceClient(TelemetryProvider):
         path: str,
         base_model: str | None = None,
         user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None,
     ) -> BackcompatTrainingClientFuture:
         """Create a TrainingClient from saved model weights and optimizer state.
 
@@ -567,7 +555,6 @@ class ServiceClient(TelemetryProvider):
         - `base_model`: Optional override of the checkpoint's base model; must be
           compatible with it (e.g. a different context length)
         - `user_metadata`: Optional metadata to attach to the new training run
-        - `weights_access_token`: Optional access token for loading checkpoints under a different account.
 
         Returns:
         - A future of the `TrainingClient` loaded with the specified weights and
@@ -591,7 +578,6 @@ class ServiceClient(TelemetryProvider):
                 optimizer_config=None,
                 base_model=base_model,
                 user_metadata=user_metadata,
-                weights_access_token=weights_access_token,
             ),
         )
 
@@ -607,7 +593,6 @@ class ServiceClient(TelemetryProvider):
         path: str,
         base_model: str | None = None,
         user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None,
     ) -> TrainingClient:
         """Deprecated: use `await
         service_client.create_training_client_from_state_with_optimizer(...)`, which
@@ -617,7 +602,6 @@ class ServiceClient(TelemetryProvider):
             path,
             base_model=base_model,
             user_metadata=user_metadata,
-            weights_access_token=weights_access_token,
         )
 
     def create_sampling_client(

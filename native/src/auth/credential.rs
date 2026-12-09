@@ -1,5 +1,6 @@
 //! Credential type for representing secrets that should never be logged or exposed,
-//! and the source the caller's credential comes from.
+//! the source the caller's credential comes from, and the authenticator that sends
+//! that credential.
 
 use std::fmt;
 use std::process::ExitStatus;
@@ -7,7 +8,8 @@ use std::time::{Duration, SystemTime};
 
 use reqwest::header::{HeaderValue, InvalidHeaderValue};
 
-use super::Jwt;
+use super::{AuthError, Authenticator, Jwt};
+use crate::time::Clock;
 
 /// A secret string value that should never be logged. Implements
 /// `Debug` and `Display` to show a redacted value instead of the secret string.
@@ -85,6 +87,37 @@ impl CredentialSource {
             return Err(CredentialError::Expired);
         }
         Ok(credential)
+    }
+}
+
+/// Authenticates a request with the caller's own credential, as the token exchange's
+/// request is authenticated.
+pub struct CredentialAuthenticator {
+    source: CredentialSource,
+    /// Used to check whether a credential that is itself a JWT has expired.
+    clock: Box<dyn Clock>,
+}
+
+impl CredentialAuthenticator {
+    pub fn new(source: CredentialSource, clock: impl Clock) -> Self {
+        Self {
+            source,
+            clock: Box::new(clock),
+        }
+    }
+}
+
+impl Authenticator for CredentialAuthenticator {
+    async fn token(&self) -> Result<Credential, AuthError> {
+        Ok(self.source.credential(self.clock.now()).await?)
+    }
+
+    /// Reads the credential again, which runs a credential command again. Returns
+    /// `None` if the source gives the rejected credential once more, as a fixed API
+    /// key does.
+    async fn replace(&self, rejected: &Credential) -> Result<Option<Credential>, AuthError> {
+        let credential = self.token().await?;
+        Ok((&credential != rejected).then_some(credential))
     }
 }
 
@@ -176,6 +209,7 @@ impl std::error::Error for CredentialError {}
 mod tests {
     use super::super::jwt::tests::{a_date, jwt};
     use super::*;
+    use crate::time::tests::PausedClock;
 
     #[test]
     fn formatting_never_shows_the_secret() {
@@ -231,5 +265,34 @@ mod tests {
             matches!(error, CredentialError::CommandTimedOut(COMMAND_TIMEOUT)),
             "{error}"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_authenticator_refuses_a_jwt_credential_that_expired_on_its_clock() {
+        let clock = PausedClock::default();
+        let hour = Duration::from_secs(3600);
+        let jwt = jwt(clock.now(), clock.now() + hour);
+        let auth = CredentialAuthenticator::new(CredentialSource::ApiKey(jwt.clone()), clock);
+        assert_eq!(auth.token().await.unwrap(), jwt);
+
+        tokio::time::advance(hour).await;
+
+        let error = auth.token().await.unwrap_err();
+        assert!(
+            matches!(error, AuthError::Credential(CredentialError::Expired)),
+            "{error}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_rejected_credential_is_replaced_only_by_a_different_one() {
+        let source = CredentialSource::Command("printf tml-from-command".to_owned());
+        let auth = CredentialAuthenticator::new(source, PausedClock::default());
+        let current = auth.token().await.unwrap();
+        let earlier = Credential::from("tml-earlier".to_owned());
+
+        assert_eq!(auth.replace(&earlier).await.unwrap(), Some(current.clone()));
+        assert_eq!(auth.replace(&current).await.unwrap(), None);
     }
 }

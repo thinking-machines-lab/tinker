@@ -63,12 +63,31 @@ class SampleResponse(google.protobuf.message.Message):
 
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
+    @typing.final
+    class PromptHeadOutputsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        @property
+        def value(self) -> Global___Tensor: ...
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: Global___Tensor | None = ...,
+        ) -> None: ...
+        def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
     SEQUENCES_FIELD_NUMBER: builtins.int
     PROMPT_LOGPROBS_FIELD_NUMBER: builtins.int
     TOPK_PROMPT_LOGPROBS_FIELD_NUMBER: builtins.int
     PROMPT_CACHE_HIT_TOKENS_FIELD_NUMBER: builtins.int
     TARGET_PROMPT_LOGPROBS_FIELD_NUMBER: builtins.int
     PROMPT_ALT_TOKENS_FIELD_NUMBER: builtins.int
+    PROMPT_HEAD_OUTPUTS_FIELD_NUMBER: builtins.int
     prompt_logprobs: builtins.bytes
     """np.array(prompt_logprobs, dtype=np.float32).tobytes()
     NaN for missing positions (e.g. first prompt token)
@@ -96,6 +115,14 @@ class SampleResponse(google.protobuf.message.Message):
         none were requested.
         """
 
+    @property
+    def prompt_head_outputs(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, Global___Tensor]:
+        """Output-head values at the prompt positions, keyed by head name: dense
+        float32 [len(prompt), dim]. Row i reads the hidden state after prompt
+        token i. When prompt_head_outputs_last_n is set, rows before that suffix
+        are NaN. Empty unless include_prompt_head_outputs was set.
+        """
+
     def __init__(
         self,
         *,
@@ -105,9 +132,10 @@ class SampleResponse(google.protobuf.message.Message):
         prompt_cache_hit_tokens: builtins.int = ...,
         target_prompt_logprobs: Global___Tensor | None = ...,
         prompt_alt_tokens: Global___PromptAltTokens | None = ...,
+        prompt_head_outputs: collections.abc.Mapping[builtins.str, Global___Tensor] | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_prompt_alt_tokens", b"_prompt_alt_tokens", "_prompt_logprobs", b"_prompt_logprobs", "_target_prompt_logprobs", b"_target_prompt_logprobs", "_topk_prompt_logprobs", b"_topk_prompt_logprobs", "prompt_alt_tokens", b"prompt_alt_tokens", "prompt_logprobs", b"prompt_logprobs", "target_prompt_logprobs", b"target_prompt_logprobs", "topk_prompt_logprobs", b"topk_prompt_logprobs"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_prompt_alt_tokens", b"_prompt_alt_tokens", "_prompt_logprobs", b"_prompt_logprobs", "_target_prompt_logprobs", b"_target_prompt_logprobs", "_topk_prompt_logprobs", b"_topk_prompt_logprobs", "prompt_alt_tokens", b"prompt_alt_tokens", "prompt_cache_hit_tokens", b"prompt_cache_hit_tokens", "prompt_logprobs", b"prompt_logprobs", "sequences", b"sequences", "target_prompt_logprobs", b"target_prompt_logprobs", "topk_prompt_logprobs", b"topk_prompt_logprobs"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_prompt_alt_tokens", b"_prompt_alt_tokens", "_prompt_logprobs", b"_prompt_logprobs", "_target_prompt_logprobs", b"_target_prompt_logprobs", "_topk_prompt_logprobs", b"_topk_prompt_logprobs", "prompt_alt_tokens", b"prompt_alt_tokens", "prompt_cache_hit_tokens", b"prompt_cache_hit_tokens", "prompt_head_outputs", b"prompt_head_outputs", "prompt_logprobs", b"prompt_logprobs", "sequences", b"sequences", "target_prompt_logprobs", b"target_prompt_logprobs", "topk_prompt_logprobs", b"topk_prompt_logprobs"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_prompt_alt_tokens", b"_prompt_alt_tokens"]) -> typing.Literal["prompt_alt_tokens"] | None: ...
     @typing.overload
@@ -155,10 +183,29 @@ Global___PromptAltTokens: typing_extensions.TypeAlias = PromptAltTokens
 class SampledSequence(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
 
+    @typing.final
+    class HeadOutputsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        @property
+        def value(self) -> Global___Tensor: ...
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: Global___Tensor | None = ...,
+        ) -> None: ...
+        def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
     STOP_REASON_FIELD_NUMBER: builtins.int
     TOKENS_FIELD_NUMBER: builtins.int
     LOGPROBS_FIELD_NUMBER: builtins.int
     TOPK_SAMPLED_LOGPROBS_FIELD_NUMBER: builtins.int
+    HEAD_OUTPUTS_FIELD_NUMBER: builtins.int
     stop_reason: Global___StopReason.ValueType
     tokens: builtins.bytes
     """np.array(tokens, dtype=np.int32).tobytes()"""
@@ -172,6 +219,13 @@ class SampledSequence(google.protobuf.message.Message):
         Optional: absent means no topk was requested.
         """
 
+    @property
+    def head_outputs(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, Global___Tensor]:
+        """Output-head values keyed by head name: dense float32
+        [len(tokens), dim]. Row j reads the hidden state from which token j
+        was sampled. Empty unless include_sample_head_outputs was set.
+        """
+
     def __init__(
         self,
         *,
@@ -179,9 +233,10 @@ class SampledSequence(google.protobuf.message.Message):
         tokens: builtins.bytes = ...,
         logprobs: builtins.bytes | None = ...,
         topk_sampled_logprobs: Global___TopkLogprobs | None = ...,
+        head_outputs: collections.abc.Mapping[builtins.str, Global___Tensor] | None = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["_logprobs", b"_logprobs", "_topk_sampled_logprobs", b"_topk_sampled_logprobs", "logprobs", b"logprobs", "topk_sampled_logprobs", b"topk_sampled_logprobs"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_logprobs", b"_logprobs", "_topk_sampled_logprobs", b"_topk_sampled_logprobs", "logprobs", b"logprobs", "stop_reason", b"stop_reason", "tokens", b"tokens", "topk_sampled_logprobs", b"topk_sampled_logprobs"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["_logprobs", b"_logprobs", "_topk_sampled_logprobs", b"_topk_sampled_logprobs", "head_outputs", b"head_outputs", "logprobs", b"logprobs", "stop_reason", b"stop_reason", "tokens", b"tokens", "topk_sampled_logprobs", b"topk_sampled_logprobs"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_logprobs", b"_logprobs"]) -> typing.Literal["logprobs"] | None: ...
     @typing.overload
@@ -359,21 +414,67 @@ class ForwardBackwardOutput(google.protobuf.message.Message):
     LOSS_FN_OUTPUT_TYPE_FIELD_NUMBER: builtins.int
     LOSS_FN_OUTPUTS_FIELD_NUMBER: builtins.int
     METRICS_FIELD_NUMBER: builtins.int
+    HEAD_OUTPUTS_FIELD_NUMBER: builtins.int
     loss_fn_output_type: builtins.str
     @property
     def loss_fn_outputs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[Global___ArrayRecord]: ...
     @property
     def metrics(self) -> google.protobuf.internal.containers.ScalarMap[builtins.str, builtins.float]: ...
+    @property
+    def head_outputs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[Global___HeadOutputs]:
+        """One entry per datum, holding every output head of the model, with or
+        without a loss in the request. Empty if the model has no heads.
+        """
+
     def __init__(
         self,
         *,
         loss_fn_output_type: builtins.str = ...,
         loss_fn_outputs: collections.abc.Iterable[Global___ArrayRecord] | None = ...,
         metrics: collections.abc.Mapping[builtins.str, builtins.float] | None = ...,
+        head_outputs: collections.abc.Iterable[Global___HeadOutputs] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["loss_fn_output_type", b"loss_fn_output_type", "loss_fn_outputs", b"loss_fn_outputs", "metrics", b"metrics"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["head_outputs", b"head_outputs", "loss_fn_output_type", b"loss_fn_output_type", "loss_fn_outputs", b"loss_fn_outputs", "metrics", b"metrics"]) -> None: ...
 
 Global___ForwardBackwardOutput: typing_extensions.TypeAlias = ForwardBackwardOutput
+
+@typing.final
+class HeadOutputs(google.protobuf.message.Message):
+    """One datum's output-head values, keyed by head name: dense float32
+    [N, dim], N the datum's model_input length.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class HeadsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        @property
+        def value(self) -> Global___Tensor: ...
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: Global___Tensor | None = ...,
+        ) -> None: ...
+        def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    HEADS_FIELD_NUMBER: builtins.int
+    @property
+    def heads(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, Global___Tensor]: ...
+    def __init__(
+        self,
+        *,
+        heads: collections.abc.Mapping[builtins.str, Global___Tensor] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["heads", b"heads"]) -> None: ...
+
+Global___HeadOutputs: typing_extensions.TypeAlias = HeadOutputs
 
 @typing.final
 class ForwardBackwardRequest(google.protobuf.message.Message):
@@ -413,6 +514,24 @@ class ForwardBackwardRequest(google.protobuf.message.Message):
         def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
         def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
 
+    @typing.final
+    class HeadLossesEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        @property
+        def value(self) -> Global___HeadLoss: ...
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: Global___HeadLoss | None = ...,
+        ) -> None: ...
+        def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
     MODEL_ID_FIELD_NUMBER: builtins.int
     SEQ_ID_FIELD_NUMBER: builtins.int
     DATA_FIELD_NUMBER: builtins.int
@@ -420,9 +539,13 @@ class ForwardBackwardRequest(google.protobuf.message.Message):
     LOSS_FN_CONFIG_FIELD_NUMBER: builtins.int
     FORWARD_ONLY_FIELD_NUMBER: builtins.int
     LOSS_FN_CONFIG_V2_FIELD_NUMBER: builtins.int
+    HEAD_LOSSES_FIELD_NUMBER: builtins.int
     model_id: builtins.str
     seq_id: builtins.int
     loss_fn: builtins.str
+    """Absent means no language-model loss: no logprobs are computed and
+    target_tokens is not required.
+    """
     forward_only: builtins.bool
     """When true, the trainer computes loss + loss_fn_outputs without running
     backward / accumulating gradients. Default is false.
@@ -442,20 +565,53 @@ class ForwardBackwardRequest(google.protobuf.message.Message):
         stable_reinforce). Supersedes loss_fn_config.
         """
 
+    @property
+    def head_losses(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, Global___HeadLoss]:
+        """Losses on the model's output heads, keyed by head name. Each head's
+        inputs are the datums' head_loss_fn_inputs[head].
+        """
+
     def __init__(
         self,
         *,
         model_id: builtins.str = ...,
         seq_id: builtins.int = ...,
         data: collections.abc.Iterable[Global___Datum] | None = ...,
-        loss_fn: builtins.str = ...,
+        loss_fn: builtins.str | None = ...,
         loss_fn_config: collections.abc.Mapping[builtins.str, builtins.float] | None = ...,
         forward_only: builtins.bool = ...,
         loss_fn_config_v2: collections.abc.Mapping[builtins.str, Global___LossConfigValue] | None = ...,
+        head_losses: collections.abc.Mapping[builtins.str, Global___HeadLoss] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["data", b"data", "forward_only", b"forward_only", "loss_fn", b"loss_fn", "loss_fn_config", b"loss_fn_config", "loss_fn_config_v2", b"loss_fn_config_v2", "model_id", b"model_id", "seq_id", b"seq_id"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_loss_fn", b"_loss_fn", "loss_fn", b"loss_fn"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_loss_fn", b"_loss_fn", "data", b"data", "forward_only", b"forward_only", "head_losses", b"head_losses", "loss_fn", b"loss_fn", "loss_fn_config", b"loss_fn_config", "loss_fn_config_v2", b"loss_fn_config_v2", "model_id", b"model_id", "seq_id", b"seq_id"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_loss_fn", b"_loss_fn"]) -> typing.Literal["loss_fn"] | None: ...
 
 Global___ForwardBackwardRequest: typing_extensions.TypeAlias = ForwardBackwardRequest
+
+@typing.final
+class HeadLoss(google.protobuf.message.Message):
+    """A native loss on one output head."""
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    LOSS_FN_FIELD_NUMBER: builtins.int
+    STOP_GRAD_TO_TRUNK_FIELD_NUMBER: builtins.int
+    loss_fn: builtins.str
+    """"mse", "cross_entropy", "bce" or "linear"."""
+    stop_grad_to_trunk: builtins.bool
+    """True: this loss trains only the head; the trunk receives no gradient from
+    it (probes). False: it trains the head and the trunk.
+    """
+    def __init__(
+        self,
+        *,
+        loss_fn: builtins.str = ...,
+        stop_grad_to_trunk: builtins.bool = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["loss_fn", b"loss_fn", "stop_grad_to_trunk", b"stop_grad_to_trunk"]) -> None: ...
+
+Global___HeadLoss: typing_extensions.TypeAlias = HeadLoss
 
 @typing.final
 class LossConfigValue(google.protobuf.message.Message):
@@ -503,10 +659,29 @@ class Datum(google.protobuf.message.Message):
         def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
         def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
 
+    @typing.final
+    class HeadLossFnInputsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        @property
+        def value(self) -> Global___HeadLossFnInputs: ...
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: Global___HeadLossFnInputs | None = ...,
+        ) -> None: ...
+        def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
     MODEL_INPUT_FIELD_NUMBER: builtins.int
     LOSS_FN_INPUTS_FIELD_NUMBER: builtins.int
     MODEL_INPUT_SPANS_FIELD_NUMBER: builtins.int
     LOSS_FN_INPUT_SPANS_FIELD_NUMBER: builtins.int
+    HEAD_LOSS_FN_INPUTS_FIELD_NUMBER: builtins.int
     @property
     def model_input(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[Global___Chunk]: ...
     @property
@@ -524,6 +699,12 @@ class Datum(google.protobuf.message.Message):
         loss_fn_inputs["target_tokens"] (counts sum to its length).
         """
 
+    @property
+    def head_loss_fn_inputs(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, Global___HeadLossFnInputs]:
+        """Inputs of the request's head losses, keyed by head name. Kept apart from
+        loss_fn_inputs so a head name never collides with a loss input key.
+        """
+
     def __init__(
         self,
         *,
@@ -531,10 +712,49 @@ class Datum(google.protobuf.message.Message):
         loss_fn_inputs: collections.abc.Mapping[builtins.str, Global___Tensor] | None = ...,
         model_input_spans: collections.abc.Iterable[Global___ProvenanceSpan] | None = ...,
         loss_fn_input_spans: collections.abc.Iterable[Global___ProvenanceSpan] | None = ...,
+        head_loss_fn_inputs: collections.abc.Mapping[builtins.str, Global___HeadLossFnInputs] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["loss_fn_input_spans", b"loss_fn_input_spans", "loss_fn_inputs", b"loss_fn_inputs", "model_input", b"model_input", "model_input_spans", b"model_input_spans"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["head_loss_fn_inputs", b"head_loss_fn_inputs", "loss_fn_input_spans", b"loss_fn_input_spans", "loss_fn_inputs", b"loss_fn_inputs", "model_input", b"model_input", "model_input_spans", b"model_input_spans"]) -> None: ...
 
 Global___Datum: typing_extensions.TypeAlias = Datum
+
+@typing.final
+class HeadLossFnInputs(google.protobuf.message.Message):
+    """One head's loss inputs: "target" and/or "weights", shaped as the head's
+    HeadLoss.loss_fn requires.
+    """
+
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+    @typing.final
+    class FieldsEntry(google.protobuf.message.Message):
+        DESCRIPTOR: google.protobuf.descriptor.Descriptor
+
+        KEY_FIELD_NUMBER: builtins.int
+        VALUE_FIELD_NUMBER: builtins.int
+        key: builtins.str
+        @property
+        def value(self) -> Global___Tensor: ...
+        def __init__(
+            self,
+            *,
+            key: builtins.str = ...,
+            value: Global___Tensor | None = ...,
+        ) -> None: ...
+        def HasField(self, field_name: typing.Literal["value", b"value"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["key", b"key", "value", b"value"]) -> None: ...
+
+    FIELDS_FIELD_NUMBER: builtins.int
+    @property
+    def fields(self) -> google.protobuf.internal.containers.MessageMap[builtins.str, Global___Tensor]: ...
+    def __init__(
+        self,
+        *,
+        fields: collections.abc.Mapping[builtins.str, Global___Tensor] | None = ...,
+    ) -> None: ...
+    def ClearField(self, field_name: typing.Literal["fields", b"fields"]) -> None: ...
+
+Global___HeadLossFnInputs: typing_extensions.TypeAlias = HeadLossFnInputs
 
 @typing.final
 class ProvenanceSpan(google.protobuf.message.Message):

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 from .._base_client import make_request_options
 from .._compat import model_copy, model_dump
 from .._resource import AsyncAPIResource
@@ -42,7 +40,6 @@ class AsyncModelsResource(AsyncAPIResource):
         *,
         request: CopyWeightsRequest,
         extra_headers: Headers | None = None,
-        extra_headers_secret: Mapping[str, str] | None = None,
     ) -> CopyWeightsResponse:
         """
         Copies weights into the caller's project
@@ -51,14 +48,12 @@ class AsyncModelsResource(AsyncAPIResource):
           request: The copy request containing source_path and either destination_project_id
             or session_id and model_seq_id
           extra_headers: Additional headers, including the idempotency key
-          extra_headers_secret: Headers excluded from request-options logging
         """
         return await self._post(
             "/api/v1/copy_weights",
             body=model_dump(request, exclude_unset=False, exclude_none=True, mode="json"),
             cast_to=CopyWeightsResponse,
             options=make_request_options(extra_headers=extra_headers),
-            extra_headers_secret=extra_headers_secret,
         )
 
     async def get_info(

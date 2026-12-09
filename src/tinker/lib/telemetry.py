@@ -8,7 +8,7 @@ import platform
 import threading
 import traceback
 from collections import deque
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Mapping
 from datetime import datetime, timezone
 from typing import (
     Callable,
@@ -47,6 +47,83 @@ HTTP_TIMEOUT_SECONDS: float = 5.0
 _process_uuid: str | None = None
 _process_uuid_pid: int | None = None
 _process_uuid_lock = threading.Lock()
+
+# Lowercase names of the headers that keep their values in telemetry. Every other header
+# value becomes a marker. Add only headers that never carry a credential.
+_SAFE_REQUEST_HEADERS = frozenset(
+    {
+        "accept",
+        "accept-encoding",
+        "cf-access-client-id",
+        "connection",
+        "content-length",
+        "content-type",
+        "host",
+        "user-agent",
+        "x-idempotency-key",
+        "x-sdk-method",
+        "x-sdk-version",
+        "x-stainless-arch",
+        "x-stainless-async",
+        "x-stainless-os",
+        "x-stainless-package-version",
+        "x-stainless-raw-response",
+        "x-stainless-read-timeout",
+        "x-stainless-retry-count",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "x-tinker-create-promise-roundtrip-time",
+        "x-tinker-request-iteration",
+        "x-tinker-request-type",
+        "x-tinker-sampling-backpressure",
+    }
+)
+_SAFE_RESPONSE_HEADERS = frozenset(
+    {
+        "alt-svc",
+        "cache-control",
+        "cf-cache-status",
+        "cf-mitigated",
+        "cf-ray",
+        "connection",
+        "content-encoding",
+        "content-length",
+        "content-type",
+        "date",
+        "expires",
+        "referrer-policy",
+        "retry-after",
+        "retry-after-ms",
+        "server",
+        "strict-transport-security",
+        "transfer-encoding",
+        "vary",
+        "via",
+        "www-authenticate",
+        "x-deprecation-level",
+        "x-deprecation-note",
+        "x-envoy-upstream-service-time",
+        "x-error-code",
+        "x-frame-options",
+        "x-should-retry",
+        "x-tinker-pool",
+    }
+)
+_REDACTED = "[redacted]"
+
+
+def _keep_safe_values(headers: Mapping[str, str], safe: frozenset[str]) -> dict[str, str]:
+    return {name: value if name.lower() in safe else _REDACTED for name, value in headers.items()}
+
+
+def redact_request_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    """Copy of `headers` safe to send in telemetry: only allowlisted values stay."""
+    return _keep_safe_values(headers, _SAFE_REQUEST_HEADERS)
+
+
+def redact_response_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    """Copy of `headers` safe to send in telemetry: only allowlisted values stay."""
+    return _keep_safe_values(headers, _SAFE_RESPONSE_HEADERS)
 
 
 def get_process_uuid() -> str:

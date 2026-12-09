@@ -44,6 +44,7 @@ from ..api_future_impl import (
 from ..chunked_fwdbwd_helpers import combine_fwd_bwd_output_results
 from ..queue_state_logger import QueueStateLogger
 from ..retry_handler import RetryConfig
+from ..sync_only import _is_on_sdk_loop, is_in_async_context
 from .custom_loss import LossHandle, check_loss_inputs, run_loss_handle
 from .sampling_client import (
     SamplingClient,
@@ -205,6 +206,11 @@ class TrainingClient(TelemetryProvider):
         return self._reserve_request_ids(1).start
 
     def _reserve_request_ids(self, count: int) -> range:
+        # An id reserved in a coroutine on the holder's loop is taken after the calls the
+        # caller made in the meantime, so those calls would run first.
+        assert not _is_on_holder_loop(), (
+            "Request ids must be reserved when the request is made, not on the holder's loop"
+        )
         with self._request_id_lock:
             start = self._request_id_counter
             self._request_id_counter += count
@@ -1034,11 +1040,12 @@ class TrainingClient(TelemetryProvider):
         )
         ```
         """
+        save_future = self._save_weights_for_sampler_impl(
+            name, ttl_seconds, user_metadata, "snapshot"
+        )
 
         async def _save_weights_for_sampler_async() -> types.SaveWeightsForSamplerResponse:
-            result = await self._save_weights_for_sampler_impl(
-                name, ttl_seconds, user_metadata, "snapshot"
-            )
+            result = await save_future
             assert isinstance(result, types.SaveWeightsForSamplerResponse)
             return result
 
@@ -1366,3 +1373,9 @@ async def fetch_training_info(
             return await client.models.get_info(request=types.GetInfoRequest(model_id=model_id))
 
     return await holder.execute_with_retries(_send_request)
+
+
+def _is_on_holder_loop() -> bool:
+    if not is_in_async_context():
+        return False
+    return _is_on_sdk_loop()

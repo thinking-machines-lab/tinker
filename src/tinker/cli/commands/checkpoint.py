@@ -601,7 +601,11 @@ def _download_checkpoint(
         status = "success"
         return total_size
     finally:
-        service_client.close(status).result()
+        try:
+            service_client.close(status).result()
+        except Exception as e:
+            # The files are already downloaded, and an earlier error must not be masked.
+            click.echo(f"Warning: failed to close the export session ({e}).", err=True)
 
 
 def _download_external_weights(
@@ -665,13 +669,16 @@ def _download_file(
     import urllib.error
     import urllib.request
 
+    received = 0
+    expected: int | None = None
     try:
         with urllib.request.urlopen(url, timeout=60) as response:
-            total_size = int(response.headers.get("Content-Length", 0))
+            content_length = response.headers.get("Content-Length")
+            expected = int(content_length) if content_length is not None else None
 
             if show_progress and format != "json":
                 with click.progressbar(
-                    length=total_size,
+                    length=expected or 0,
                     label=label,
                     show_percent=True,
                     show_pos=True,
@@ -683,6 +690,7 @@ def _download_file(
                             if not chunk:
                                 break
                             f.write(chunk)
+                            received += len(chunk)
                             bar.update(len(chunk))
             else:
                 with open(dest, "wb") as f:
@@ -691,6 +699,7 @@ def _download_file(
                         if not chunk:
                             break
                         f.write(chunk)
+                        received += len(chunk)
     except urllib.error.URLError as e:
         raise TinkerCliError(
             f"Failed to download checkpoint: {e}",
@@ -702,7 +711,14 @@ def _download_file(
             f"Please check that you have write permissions to {dest.parent}",
         ) from e
 
-    return total_size
+    # urllib returns a short body as EOF instead of raising.
+    if expected is not None and received != expected:
+        raise TinkerCliError(
+            f"Failed to download checkpoint: {label} is incomplete "
+            f"({received} of {expected} bytes)",
+            "Please check your network connection and try again.",
+        )
+    return received
 
 
 # Click command group for checkpoint commands

@@ -920,10 +920,6 @@ A tinker URI for the weights to copy. Either kind is accepted.
 
 Seconds until the copy expires, 1 hour (3600) to 10 years. Source expiry is not inherited.
 
-#### `weights_access_token`
-
-Optional access token for copying weights under a different account.
-
 ## `CopyWeightsResponse` Objects
 
 ```python
@@ -1692,10 +1688,6 @@ Whether to load optimizer state along with model weights
 
 Optimizer for a new weights-only model. Defaults to Adam; cannot override
 restored optimizer state or an existing model.
-
-#### `weights_access_token`
-
-Optional access token for loading checkpoints under a different account.
 
 ## `LoraConfig` Objects
 

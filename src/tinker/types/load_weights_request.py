@@ -34,9 +34,6 @@ class LoadWeightsRequest(StrictBase):
     """Optimizer for a new weights-only model. Defaults to Adam; cannot override
     restored optimizer state or an existing model."""
 
-    weights_access_token: Optional[str] = None
-    """Optional access token for loading checkpoints under a different account."""
-
     type: Literal["load_weights"] = "load_weights"
 
     if PYDANTIC_V2:
