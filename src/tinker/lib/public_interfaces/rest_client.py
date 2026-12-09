@@ -696,15 +696,9 @@ class RestClient(TelemetryProvider):
     def _copy_weights_submit(
         self,
         request: types.CopyWeightsRequest,
-        weights_access_token: str | None,
     ) -> AwaitableConcurrentFuture[str]:
         # Reuse one key across HTTP-client and holder retries to avoid duplicate copies.
         headers = {"X-Idempotency-Key": str(uuid.uuid4())}
-        headers_secret = (
-            {"X-Tinker-Weights-Access-Token": weights_access_token}
-            if weights_access_token is not None
-            else None
-        )
 
         @capture_exceptions(fatal=True)
         async def _copy_weights_async() -> str:
@@ -713,7 +707,6 @@ class RestClient(TelemetryProvider):
                     return await client.models.copy_weights(
                         request=request,
                         extra_headers=headers,
-                        extra_headers_secret=headers_secret,
                     )
 
             response = await self.holder.execute_with_retries(_send_request)
@@ -728,7 +721,6 @@ class RestClient(TelemetryProvider):
         destination_project_id: str | None = None,
         *,
         ttl_seconds: int | None = None,
-        weights_access_token: str | None = None,
     ) -> APIFuture[str]:
         """Copy a checkpoint into a selected project.
 
@@ -742,8 +734,6 @@ class RestClient(TelemetryProvider):
           defaults to the `TINKER_PROJECT_ID` environment variable.
         - `ttl_seconds`: Seconds until the copy expires, between 1 hour (3600)
           and 10 years, or None for no expiry
-        - `weights_access_token`: Optional access token for copying weights readable
-          under a different account
 
         Returns:
         - A future for the tinker path of the copy. Await it, or call `.result()`.
@@ -768,7 +758,7 @@ class RestClient(TelemetryProvider):
             destination_project_id=destination_project_id,
             ttl_seconds=ttl_seconds,
         )
-        return self._copy_weights_submit(request, weights_access_token)
+        return self._copy_weights_submit(request)
 
     @deprecated(
         "DEPRECATED: RestClient.copy_weights_async() is deprecated and will be removed in a future "
@@ -782,7 +772,6 @@ class RestClient(TelemetryProvider):
         destination_project_id: str | None = None,
         *,
         ttl_seconds: int | None = None,
-        weights_access_token: str | None = None,
     ) -> str:
         """Deprecated: use `await rest_client.copy_weights(...)`; `copy_weights()` returns an
         `APIFuture` that can be awaited. This method will be removed in a subsequent release."""
@@ -790,7 +779,6 @@ class RestClient(TelemetryProvider):
             path,
             destination_project_id,
             ttl_seconds=ttl_seconds,
-            weights_access_token=weights_access_token,
         )
 
     def _publish_checkpoint_submit(

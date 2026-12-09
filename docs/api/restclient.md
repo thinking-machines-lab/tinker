@@ -413,8 +413,7 @@ removed in a subsequent release.
 def copy_weights(path: str,
                  destination_project_id: str | None = None,
                  *,
-                 ttl_seconds: int | None = None,
-                 weights_access_token: str | None = None) -> APIFuture[str]
+                 ttl_seconds: int | None = None) -> APIFuture[str]
 ```
 
 Copy a checkpoint into a selected project.
@@ -429,8 +428,6 @@ Args:
   defaults to the `TINKER_PROJECT_ID` environment variable.
 - `ttl_seconds`: Seconds until the copy expires, between 1 hour (3600)
   and 10 years, or None for no expiry
-- `weights_access_token`: Optional access token for copying weights readable
-  under a different account
 
 Returns:
 - A future for the tinker path of the copy. Await it, or call `.result()`.
@@ -452,8 +449,7 @@ print(copied_path)
 async def copy_weights_async(path: str,
                              destination_project_id: str | None = None,
                              *,
-                             ttl_seconds: int | None = None,
-                             weights_access_token: str | None = None) -> str
+                             ttl_seconds: int | None = None) -> str
 ```
 
 Deprecated: use `await rest_client.copy_weights(...)`; `copy_weights()` returns an

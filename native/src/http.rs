@@ -4,10 +4,15 @@
 //! base URL of the request and the [`ClientConnectionPoolType`] of its client config.
 //! The connect timeout of every pool is configured via
 //! `TINKER_NATIVE_HTTP_CONNECT_TIMEOUT_SECS` (default 5 seconds).
+//!
+//! [`retry`] retries a request that fails with a retryable error.
+
+pub mod retry;
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fmt;
+use std::future::Future;
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -76,12 +81,12 @@ impl ClientConnectionPoolType {
 }
 
 /// A request to a path under the client's base URL.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Request {
-    method: Method,
+    pub(crate) method: Method,
     /// The absolute path, starting with `/`, with any query string.
     path: String,
-    headers: HeaderMap,
+    pub(crate) headers: HeaderMap,
     body: Option<Bytes>,
     /// Overrides the client's default total request timeout.
     timeout: Option<Duration>,
@@ -382,6 +387,22 @@ impl ClientConnectionRegistry {
     }
 }
 
+/// A client that sends a request and returns a response.
+///
+/// The request is an associated type to support building wrapped clients that
+/// accept higher level abstractions like retries or auth.
+pub(crate) trait HttpClient: Send + Sync + 'static {
+    type Request;
+    type Error;
+
+    /// Sends `request` and reads the whole response. Dropping the returned future
+    /// cancels the request.
+    fn send(
+        &self,
+        request: Self::Request,
+    ) -> impl Future<Output = Result<Response, Self::Error>> + Send;
+}
+
 /// An externally usable client for sending requests but that under the hood sends requests
 /// through a connection pool and applies the defaults from the client config.
 pub struct PooledHttpClient {
@@ -390,10 +411,13 @@ pub struct PooledHttpClient {
     timeout: Duration,
 }
 
-impl PooledHttpClient {
-    /// Sends `request` with this client's defaults and reads the whole response.
-    /// Dropping the returned future cancels the request.
-    pub async fn send(&self, mut request: Request) -> Result<Response, ApiError> {
+impl HttpClient for PooledHttpClient {
+    type Request = Request;
+    type Error = ApiError;
+
+    /// Sends `request` with this client's defaults. A non-2xx status is returned as
+    /// [`ApiError::Status`].
+    async fn send(&self, mut request: Request) -> Result<Response, ApiError> {
         for (name, value) in &self.headers {
             // A header the request sets itself takes precedence.
             request.headers.entry(name).or_insert_with(|| value.clone());

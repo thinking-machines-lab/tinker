@@ -54,7 +54,6 @@ def test_copy_weights_addresses_the_destination_by_configured_project() -> None:
     result = client.copy_weights(
         "tinker://src/weights/0001",
         ttl_seconds=3600,
-        weights_access_token="token-1",
     ).result()
 
     async def _awaited() -> str:
@@ -67,13 +66,6 @@ def test_copy_weights_addresses_the_destination_by_configured_project() -> None:
     assert first.session_id is None
     assert first.source_path == "tinker://src/weights/0001"
     assert first.ttl_seconds == 3600
-    assert first.weights_access_token is None
     assert first.destination_project_id == "proj-configured"
-    assert (
-        copy.await_args_list[0].kwargs["extra_headers_secret"]["X-Tinker-Weights-Access-Token"]
-        == "token-1"
-    )
-    assert "X-Tinker-Weights-Access-Token" not in copy.await_args_list[0].kwargs["extra_headers"]
-    assert copy.await_args_list[1].kwargs["extra_headers_secret"] is None
 
     assert all(c.kwargs["request"].model_seq_id is None for c in copy.await_args_list)

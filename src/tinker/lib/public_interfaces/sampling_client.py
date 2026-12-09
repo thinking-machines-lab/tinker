@@ -986,4 +986,10 @@ def _load_tokenizer_from_model_info(
             "revision": "d9e99b0792a5e93b78ea9bea62a68167e36ddd9e",
         }
 
+    if tokenizer_id == "Qwen/Qwen4-35B-A3B":
+        kwargs = {
+            "trust_remote_code": True,
+            "revision": "849378c8db0d4537b7c6731738147378729d8920",
+        }
+
     return AutoTokenizer.from_pretrained(tokenizer_id, fast=True, **kwargs)

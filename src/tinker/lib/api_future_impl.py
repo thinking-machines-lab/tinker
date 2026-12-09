@@ -16,7 +16,7 @@ from tinker import types
 from tinker._exceptions import RequestFailedError
 from tinker.lib.client_connection_pool_type import ClientConnectionPoolType
 from tinker.lib.public_interfaces.api_future import APIFuture
-from tinker.lib.telemetry import Telemetry
+from tinker.lib.telemetry import Telemetry, redact_request_headers, redact_response_headers
 from tinker.types import RequestErrorCategory
 from tinker.types.future_completion import FutureFinished
 from tinker.types.future_retrieve_request import FutureRetrieveRequest
@@ -140,7 +140,7 @@ class _TransportError:
     # HTTP 408 carries queue_state in the body. Plumb it through so the
     # handler can still notify the observer.
     try_again_body: dict[str, Any] | None = None
-    # Post-mortem context for terminal errors (auth headers, error body).
+    # Post-mortem context for terminal errors (redacted headers, error body).
     response_headers: dict[str, str] | None = None
     request_headers: dict[str, str] | None = None
     response_body: object | None = None
@@ -189,8 +189,8 @@ def _rest_status_error_to_transport_error(e: tinker.APIStatusError) -> _Transpor
     request_headers: dict[str, str] | None = None
     response_body: object | None = None
     if kind in (_TransportErrorKind.FATAL, _TransportErrorKind.RETRY_IF_BUDGET):
-        response_headers = dict(e.response.headers)
-        request_headers = dict(e.request.headers)
+        response_headers = redact_response_headers(e.response.headers)
+        request_headers = redact_request_headers(e.request.headers)
         response_body = e.body
 
     return _TransportError(
@@ -356,7 +356,7 @@ class _APIFuture(APIFuture[T]):  # pyright: ignore[reportUnusedClass]
                 "connection_error_retries": state.connection_error_retries,
             }
             # FATAL errors carry full request/response context for
-            # post-mortems (auth headers, error body, etc.).
+            # post-mortems (redacted headers, error body, etc.).
             if err.response_headers is not None:
                 event_data["response_headers"] = err.response_headers
             if err.request_headers is not None:

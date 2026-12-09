@@ -1,0 +1,27 @@
+New: []
+Changes: []
+Fixed:
+  - >-
+    `tinker checkpoint download` and `tinker checkpoint push-hf` fail when a file arrives
+    shorter than its advertised size, instead of keeping a truncated file.
+  - >-
+    `tinker checkpoint download` keeps a completed download, with a warning, when finishing
+    the temporary export session fails.
+  - >-
+    Clean up telemetry reporting.
+  - >-
+    [`get_tokenizer()`](https://tinker-docs.thinkingmachines.ai/tinker/api-reference/samplingclient/#get_tokenizer)
+    loads the tokenizer for `Qwen/Qwen4-35B-A3B`.
+  - >-
+    `TrainingClient.save_weights_for_sampler()` saves the weights as of the call, even when
+    training calls made after it run before it is awaited.
+Deprecations: []
+Breaking changes:
+  - >-
+    The `weights_access_token` parameter is removed from `ServiceClient.create_training_client_from_state*()`,
+    `ServiceClient.copy_weights()`, and `RestClient.copy_weights()`, including the async variants,
+    and from `LoadWeightsRequest` and `CopyWeightsRequest`. The server no longer supports it. To use
+    weights from another account, have its owner export them with [`TrainingClient.save_weights_external()`](https://tinker-docs.thinkingmachines.ai/tinker/api-reference/trainingclient/#save_weights_external)
+    and share the per-file URLs from [`RestClient.get_external_weights_urls()`](https://tinker-docs.thinkingmachines.ai/tinker/api-reference/restclient/#get_external_weights_urls),
+    then upload them into your account.
+Dependencies: []

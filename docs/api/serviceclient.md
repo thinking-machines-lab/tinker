@@ -143,8 +143,7 @@ subsequent release.
 ```python
 def copy_weights(path: str,
                  *,
-                 ttl_seconds: int | None = None,
-                 weights_access_token: str | None = None) -> APIFuture[str]
+                 ttl_seconds: int | None = None) -> APIFuture[str]
 ```
 
 Copy weights into this client's project, using a new session.
@@ -157,8 +156,6 @@ Args:
 - `path`: Tinker path of the weights to copy
 - `ttl_seconds`: Seconds until the copy expires, between 1 hour (3600) and 10 years,
   or None for no expiry
-- `weights_access_token`: Optional access token for copying weights readable
-  under a different account
 
 Returns:
 - A future for the tinker path of the copy. Await it, or call `.result()`.
@@ -177,7 +174,6 @@ def create_training_client_from_state(
     path: str,
     base_model: str | None = None,
     user_metadata: dict[str, str] | None = None,
-    weights_access_token: str | None = None,
     optimizer: types.OptimizerConfig | None = None
 ) -> BackcompatTrainingClientFuture
 ```
@@ -192,7 +188,6 @@ Args:
 - `base_model`: Optional override of the checkpoint's base model; must be
   compatible with it (e.g. a different context length)
 - `user_metadata`: Optional metadata to attach to the new training run
-- `weights_access_token`: Optional access token for loading checkpoints under a different account.
 - `optimizer`: Optimizer for the new training run; defaults to Adam.
 
 Returns:
@@ -215,7 +210,6 @@ async def create_training_client_from_state_async(
         path: str,
         base_model: str | None = None,
         user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None,
         optimizer: types.OptimizerConfig | None = None) -> TrainingClient
 ```
 
@@ -229,8 +223,7 @@ in a subsequent release.
 def create_training_client_from_state_with_optimizer(
         path: str,
         base_model: str | None = None,
-        user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None
+        user_metadata: dict[str, str] | None = None
 ) -> BackcompatTrainingClientFuture
 ```
 
@@ -245,7 +238,6 @@ Args:
 - `base_model`: Optional override of the checkpoint's base model; must be
   compatible with it (e.g. a different context length)
 - `user_metadata`: Optional metadata to attach to the new training run
-- `weights_access_token`: Optional access token for loading checkpoints under a different account.
 
 Returns:
 - A future of the `TrainingClient` loaded with the specified weights and
@@ -266,8 +258,7 @@ training_client = service_client.create_training_client_from_state_with_optimize
 async def create_training_client_from_state_with_optimizer_async(
         path: str,
         base_model: str | None = None,
-        user_metadata: dict[str, str] | None = None,
-        weights_access_token: str | None = None) -> TrainingClient
+        user_metadata: dict[str, str] | None = None) -> TrainingClient
 ```
 
 Deprecated: use `await

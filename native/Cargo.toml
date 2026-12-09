@@ -22,6 +22,9 @@ python-extension = ["pyo3/extension-module"]
 # This crate builds on its own, so dependency versions are explicit here.
 [dependencies]
 bytes = "1.10"
+fastrand = "2.0"
+# Parses the HTTP date form of `Retry-After`.
+httpdate = "1.0"
 # Only for `FutureExt::catch_unwind`, which turns a panicking future into an error.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # Reads claims only (`dangerous::insecure_decode`), so no crypto backend is enabled.
@@ -39,6 +42,8 @@ reqwest = { version = "0.12", default-features = false, features = [
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.47", default-features = false, features = ["process", "rt-multi-thread", "sync", "time"] }
+# Generates the idempotency key that the attempts of one request share.
+uuid = { version = "1.0", features = ["v4"] }
 
 [dev-dependencies]
 # The in-process server the HTTP tests run against.

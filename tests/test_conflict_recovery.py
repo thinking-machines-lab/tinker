@@ -107,6 +107,26 @@ async def test_save_weights_for_sampler_passes_user_metadata() -> None:
 
 
 @pytest.mark.asyncio
+async def test_save_weights_for_sampler_is_ordered_before_later_calls() -> None:
+    """Requests run in request id order, so a save must reserve its id when it is called;
+    otherwise a later call can run first and the save captures later weights."""
+    holder = _make_mock_holder()
+    holder._sampling_client_counter = 0
+    client = TrainingClient(
+        holder, model_seq_id=0, model_id="model-456", info=training_info("model-456")
+    )
+
+    sampler_save = client.save_weights_for_sampler("sampler-ckpt")
+    state_save = client.save_state("state-ckpt")
+    # The mock holder rejects both saves; only the requests they send matter here.
+    await asyncio.gather(sampler_save, state_save, return_exceptions=True)
+
+    sampler_request = holder._mock_client.weights.save_for_sampler.await_args.kwargs["request"]
+    state_request = holder._mock_client.weights.save.await_args.kwargs["request"]
+    assert sampler_request.seq_id < state_request.seq_id
+
+
+@pytest.mark.asyncio
 async def test_save_weights_for_sampler_unnamed_reraises_conflict() -> None:
     """409 on unnamed sampler save (name=None) should re-raise, not swallow."""
     holder = _make_mock_holder()
