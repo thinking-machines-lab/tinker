@@ -118,9 +118,15 @@ class TestMetricsReductionWithUnique:
         assert reduced["timestamp:unique"] == 1234567890.123
         assert reduced["timestamp:unique_1"] == 1234567890.456
 
-    def test_invalid_reduction_type_raises_assertion(self):
-        """Test that invalid reduction types raise AssertionError."""
-        results = [self.create_forward_backward_output({"invalid:nonexistent": 100})]
+    def test_unknown_reduction_type_is_skipped(self, caplog: pytest.LogCaptureFixture):
+        """Unknown reductions should not prevent aggregation of supported metrics."""
+        results = [
+            self.create_forward_backward_output({"invalid:nonexistent": 100, "loss:sum": 1}),
+            self.create_forward_backward_output({"invalid:nonexistent": 200, "loss:sum": 2}),
+        ]
 
-        with pytest.raises(AssertionError, match="Invalid reduction nonexistent"):
-            _metrics_reduction(results)
+        with caplog.at_level("DEBUG", logger="tinker.lib.chunked_fwdbwd_helpers"):
+            reduced = _metrics_reduction(results)
+
+        assert reduced == {"loss:sum": 3}
+        assert "reduction='nonexistent'" in caplog.text
