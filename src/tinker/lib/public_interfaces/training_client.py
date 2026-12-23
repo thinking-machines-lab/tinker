@@ -21,6 +21,7 @@ from typing import (
     Mapping,
     NamedTuple,
     Tuple,
+    get_args,
 )
 
 from typing_extensions import deprecated
@@ -114,6 +115,14 @@ _SUPPORTED_CUSTOM_BACKEND_LOSS_FNS = frozenset({"cross_entropy"})
 _CUSTOM_BACKEND_LOSS_FN_BY_INPUT_TYPE: dict[Literal["logprobs"], types.LossFnType] = {
     "logprobs": "cross_entropy",
 }
+
+
+def _validate_loss_fn(loss_fn: object) -> None:
+    supported = get_args(types.LossFnType)
+    if not isinstance(loss_fn, str) or loss_fn not in supported:
+        raise ValueError(
+            f"Unsupported loss_fn={loss_fn!r}. Supported values are: {', '.join(supported)}"
+        )
 
 
 def _check_loss_type_input(loss_type_input: str | None, method: str) -> None:
@@ -294,9 +303,16 @@ class TrainingClient(TelemetryProvider):
             yield _RequestChunk(current_chunk, current_chunk_bytes_count)
 
     def _chunked_requests(self, data: List[types.Datum]) -> List[_ReservedRequestChunk]:
+        # Finish chunking before reserving IDs. A local error while estimating
+        # a later datum must not leave unsent IDs, and each call needs a
+        # contiguous range when chunks from concurrent calls are dispatched.
+        chunks = list(self._chunked_requests_generator(data))
+        if not chunks:
+            raise ValueError("No data provided")
+        request_ids = self._reserve_request_ids(len(chunks))
         return [
-            _ReservedRequestChunk(self._get_request_id(), chunk.data, chunk.estimated_bytes_count)
-            for chunk in self._chunked_requests_generator(data)
+            _ReservedRequestChunk(request_id, chunk.data, chunk.estimated_bytes_count)
+            for request_id, chunk in zip(request_ids, chunks, strict=True)
         ]
 
     def forward(
@@ -315,6 +331,8 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward pass outputs and loss
 
+        Raises `ValueError` before submitting a request if `loss_fn` is not a supported loss name.
+
         Example:
         ```python
         data = [types.Datum(
@@ -326,6 +344,7 @@ class TrainingClient(TelemetryProvider):
         print(f"Loss: {result.loss}")
         ```
         """
+        _validate_loss_fn(loss_fn)
         return self._run_fwd_bwd(
             self._chunked_requests(data), loss_fn, loss_fn_config, forward_only=True
         )
@@ -364,6 +383,8 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward/backward outputs, loss, and gradients
 
+        Raises `ValueError` before submitting a request if `loss_fn` is not a supported loss name.
+
         Example:
         ```python
         data = [types.Datum(
@@ -383,6 +404,7 @@ class TrainingClient(TelemetryProvider):
         print(f"Loss: {fwdbwd_result.loss}")
         ```
         """
+        _validate_loss_fn(loss_fn)
         return self._run_fwd_bwd(
             self._chunked_requests(data), loss_fn, loss_fn_config, forward_only=False
         )
