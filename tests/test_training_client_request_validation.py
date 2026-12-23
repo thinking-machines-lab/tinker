@@ -27,6 +27,7 @@ from tinker.lib.api_future_impl import _APIFuture
 from tinker.lib.client_connection_pool_type import ClientConnectionPoolType
 from tinker.lib.public_interfaces.api_future import AwaitableConcurrentFuture
 from tinker.lib.public_interfaces.training_client import TrainingClient, _RequestChunk
+from tinker.proto.request_conv import forward_backward_request_to_proto
 
 T = TypeVar("T")
 
@@ -104,10 +105,10 @@ async def test_invalid_loss_fn_does_not_consume_sequence_ids(method: str, parall
 
     with mock.patch.object(_APIFuture, "_result_async", _fake_result):
         await asyncio.wait_for(operation([datum], "cross_entropy").result_async(), timeout=5)
-        # An invalid name must fail at the call site, before dispatch or ID reservation.
+        # A malformed runtime type must fail before dispatch or ID reservation.
         with mock.patch.object(client, "_run_fwd_bwd") as submit:
-            with pytest.raises(ValueError, match="Unsupported loss_fn=.*cross_entropyy"):
-                operation([datum, datum], "cross_entropyy")
+            with pytest.raises(TypeError, match="loss_fn must be a string"):
+                operation([datum, datum], 42)
             submit.assert_not_called()
         assert client._request_id_counter == 1
 
@@ -177,3 +178,18 @@ def test_empty_request_does_not_consume_sequence_ids(method: str) -> None:
         getattr(client, method)([], "cross_entropy")
     assert client._request_id_counter == 0
     assert holder.requests == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["forward", "forward_backward"])
+async def test_future_loss_name_is_forwarded(method: str) -> None:
+    client, holder = _training_client(parallel=True)
+    future_loss = cast(types.LossFnType, "server_loss_added_later")
+    with mock.patch.object(_APIFuture, "_result_async", _fake_result):
+        await asyncio.wait_for(
+            getattr(client, method)([_datum()], future_loss).result_async(), timeout=5
+        )
+    assert len(holder.requests) == 1
+    request = holder.requests[0]
+    assert request.seq_id == 1
+    assert forward_backward_request_to_proto(request).loss_fn == future_loss

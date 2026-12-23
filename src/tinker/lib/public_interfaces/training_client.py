@@ -21,7 +21,6 @@ from typing import (
     Mapping,
     NamedTuple,
     Tuple,
-    get_args,
 )
 
 from typing_extensions import deprecated
@@ -118,11 +117,10 @@ _CUSTOM_BACKEND_LOSS_FN_BY_INPUT_TYPE: dict[Literal["logprobs"], types.LossFnTyp
 
 
 def _validate_loss_fn(loss_fn: object) -> None:
-    supported = get_args(types.LossFnType)
-    if not isinstance(loss_fn, str) or loss_fn not in supported:
-        raise ValueError(
-            f"Unsupported loss_fn={loss_fn!r}. Supported values are: {', '.join(supported)}"
-        )
+    # LossFnType lists the SDK's known names, but the wire accepts strings.
+    # Keep server-defined names forward-compatible.
+    if not isinstance(loss_fn, str):
+        raise TypeError("loss_fn must be a string")
 
 
 def _check_loss_type_input(loss_type_input: str | None, method: str) -> None:
@@ -331,7 +329,7 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward pass outputs and loss
 
-        Raises `ValueError` before submitting a request if `loss_fn` is not a supported loss name.
+        Raises `TypeError` before submitting a request if `loss_fn` is not a string.
 
         Example:
         ```python
@@ -383,7 +381,7 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward/backward outputs, loss, and gradients
 
-        Raises `ValueError` before submitting a request if `loss_fn` is not a supported loss name.
+        Raises `TypeError` before submitting a request if `loss_fn` is not a string.
 
         Example:
         ```python
