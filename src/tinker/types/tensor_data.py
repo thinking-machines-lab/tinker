@@ -56,6 +56,8 @@ class TensorData:
         sparse_crow_indices: Optional[List[int]] = None,
         sparse_col_indices: Optional[List[int]] = None,
     ) -> None:
+        if sparse_crow_indices is not None and sparse_col_indices is None:
+            raise ValueError("sparse_col_indices required with sparse_crow_indices")
         if dtype is None:
             raise TypeError("TensorData requires `dtype`")
         np_dtype = _convert_tensor_dtype_to_numpy(dtype)
