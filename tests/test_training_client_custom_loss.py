@@ -722,6 +722,15 @@ async def test_custom_backward_precedes_pipelined_optimizer(
         holder.loop.close()
 
 
+async def _wait_for_custom_loss_cleanup() -> None:
+    async def drain_worker() -> None:
+        pending = asyncio.all_tasks() - {asyncio.current_task()}
+        await asyncio.gather(*pending, return_exceptions=True)
+
+    cleanup = asyncio.run_coroutine_threadsafe(drain_worker(), _get_custom_loss_loop())
+    await asyncio.wait_for(asyncio.wrap_future(cleanup), timeout=5)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("parallel", [False, True])
 @pytest.mark.parametrize(
@@ -802,6 +811,8 @@ async def test_failed_custom_loss_poisons_training_client(
             with pytest.raises(RuntimeError, match="TrainingClient is poisoned"):
                 await asyncio.wait_for(run_custom(), timeout=5)
         assert set(holder.outputs) == {"forward:1", "forward:2", "forward:3"}
+        if failure == "cancel":
+            await _wait_for_custom_loss_cleanup()
     finally:
         holder.loop.call_soon_threadsafe(holder.loop.stop)
         holder.thread.join(timeout=5)
@@ -845,6 +856,8 @@ async def test_custom_cancelled_before_start_poisons_training_client() -> None:
         with pytest.raises(RuntimeError, match="TrainingClient is poisoned"):
             await asyncio.wait_for(optimizer.result_async(), timeout=5)
         assert holder.outputs == {}
+        # Cancellation returns before the worker finishes notifying the holder.
+        await _wait_for_custom_loss_cleanup()
     finally:
         release.set()
         holder.loop.call_soon_threadsafe(holder.loop.stop)
