@@ -376,3 +376,35 @@ def test_deserialize_num_datums_authoritative_when_all_fields_stripped() -> None
     assert len(result.loss_fn_outputs) == 3
     for datum in result.loss_fn_outputs:
         assert datum == {}
+
+
+def test_sample_response_widens_bfloat16_prompt_logprobs() -> None:
+    proto = public_pb.SampleResponse()
+    # IEEE bfloat16 encodings for -0.5 and -1.25.
+    wire = np.array([0xBF00, 0xBFA0], dtype=np.uint16).tobytes()
+    target = proto.target_prompt_logprobs
+    target.dtype = public_pb.DTYPE_BFLOAT16
+    target.shape.extend([2])
+    target.dense = wire
+    alternatives = proto.prompt_alt_tokens
+    alternatives.tokens.dtype = public_pb.DTYPE_INT64
+    alternatives.tokens.shape.extend([2, 2])
+    alternatives.tokens.dense = np.array([1, 2, 3, 4], dtype=np.int64).tobytes()
+    alternatives.logprobs.dtype = public_pb.DTYPE_BFLOAT16
+    alternatives.logprobs.shape.extend([2, 2])
+    csr = alternatives.logprobs.sparse_csr
+    csr.crow_indices = np.array([0, 1, 2], dtype=np.int64).tobytes()
+    csr.col_indices = np.array([0, 1], dtype=np.int64).tobytes()
+    csr.values = wire
+
+    response = deserialize_sample_response(proto.SerializeToString())
+
+    assert response.target_prompt_logprobs is not None
+    assert response.prompt_alt_tokens is not None
+    dense = response.target_prompt_logprobs
+    sparse = response.prompt_alt_tokens.logprobs
+    assert dense.dtype == sparse.dtype == "float32"
+    np.testing.assert_array_equal(dense.to_numpy(), [-0.5, -1.25])
+    assert sparse.sparse_crow_indices == [0, 1, 2]
+    assert sparse.sparse_col_indices == [0, 1]
+    assert sparse.data == [-0.5, -1.25]

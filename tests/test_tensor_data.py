@@ -57,6 +57,33 @@ def test_from_torch_sparse_with_pad_value_float32() -> None:
     torch.testing.assert_close(td.to_torch(pad_value=2), dense)
 
 
+def test_datum_accepts_sparse_bfloat16_weights() -> None:
+    from tinker import types
+
+    weights = torch.zeros((4, 8), dtype=torch.bfloat16)
+    weights[1, 3] = -0.5
+    weights[3, 2] = 1.25
+    datum = types.Datum(
+        model_input=types.ModelInput.from_ints([1, 2, 3, 4]),
+        loss_fn_inputs={"weights": weights},
+    )
+    encoded = datum.loss_fn_inputs["weights"]
+    assert encoded.dtype == "float32"
+    assert encoded.sparse_crow_indices == [0, 0, 1, 1, 2]
+    assert encoded.sparse_col_indices == [3, 2]
+    torch.testing.assert_close(encoded.to_torch(), weights.float())
+
+
+@pytest.mark.parametrize("tensor_data_type", [TensorData, PydanticTensorData])
+def test_sparse_bfloat16_values_are_widened_before_nonzero_pad_shift(tensor_data_type) -> None:
+    dense = torch.full((4, 8), 128, dtype=torch.bfloat16)
+    dense[1, 3] = 0.125
+    encoded = tensor_data_type.from_torch_sparse(dense, pad_value=128)
+    assert encoded.sparse_crow_indices == [0, 0, 1, 1, 1]
+    assert encoded.data == [0.125]
+    torch.testing.assert_close(encoded.to_torch(pad_value=128), dense.float())
+
+
 def test_from_torch_sparse_falls_back_to_dense_when_mostly_non_pad() -> None:
     # All zeros, but nothing equals the pad: sparsity must be judged against
     # pad_value, not against 0, or this would encode as an empty CSR.

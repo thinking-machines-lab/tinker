@@ -135,13 +135,26 @@ def _tensor_data_from_proto(msg: public_pb.Tensor) -> TensorData:
     if msg.HasField("sparse_csr"):
         csr = msg.sparse_csr
         return TensorData(
-            data=np.frombuffer(csr.values, dtype=np_dtype).copy(),
+            data=_widen_proto_values(np.frombuffer(csr.values, dtype=np_dtype), msg.dtype),
             dtype=dtype,
             shape=shape,
             sparse_crow_indices=np.frombuffer(csr.crow_indices, dtype=np.int64).tolist(),
             sparse_col_indices=np.frombuffer(csr.col_indices, dtype=np.int64).tolist(),
         )
-    return TensorData(data=np.frombuffer(msg.dense, dtype=np_dtype).copy(), dtype=dtype, shape=shape)
+    return TensorData(
+        data=_widen_proto_values(np.frombuffer(msg.dense, dtype=np_dtype), msg.dtype),
+        dtype=dtype,
+        shape=shape,
+    )
+
+
+def _widen_proto_values(values: np.ndarray, dtype: int) -> np.ndarray:
+    if dtype == public_pb.DTYPE_BFLOAT16:
+        # The encoded bits are the high half of the IEEE float32 representation.
+        return (values.astype(np.uint32) << 16).view(np.float32)
+    if dtype == public_pb.DTYPE_INT32:
+        return values.astype(np.int64)
+    return values
 
 
 def _decode_batched_tensor_to_per_datum_arrays(
@@ -166,14 +179,7 @@ def _decode_batched_tensor_to_per_datum_arrays(
     if np_dtype is None:
         raise ValueError(f"Unsupported proto DType value: {bt.dtype}")
     offsets = np.frombuffer(bt.offsets, dtype=np.int64)
-    buf = np.frombuffer(bt.data, dtype=np_dtype)
-    if bt.dtype == public_pb.DTYPE_BFLOAT16:
-        # bfloat16 is the upper 16 bits of a float32. Shift into place and view.
-        buf = (buf.astype(np.uint32) << 16).view(np.float32)
-    elif bt.dtype == public_pb.DTYPE_INT32:
-        # int32 collapses to int64 on the public wire; widen to match the
-        # declared TensorDtype="int64".
-        buf = buf.astype(np.int64)
+    buf = _widen_proto_values(np.frombuffer(bt.data, dtype=np_dtype), bt.dtype)
 
     # Offsets index into the pre-widening byte stream; convert to element
     # indices on ``buf``. Element count is preserved by both widenings
