@@ -111,3 +111,8 @@ def test_pad_value_must_be_an_integer(pad_value: object) -> None:
     )
     with pytest.raises(TypeError, match="integer"):
         td.to_torch(pad_value=pad_value)  # type: ignore[arg-type]
+
+
+def test_csr_constructor_rejects_missing_column_indices() -> None:
+    with pytest.raises(ValueError, match="sparse_col_indices required with sparse_crow_indices"):
+        TensorData(data=[2], dtype="int64", shape=[1, 2], sparse_crow_indices=[0, 1])
