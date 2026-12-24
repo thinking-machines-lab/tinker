@@ -21,6 +21,7 @@ from typing import (
     Mapping,
     NamedTuple,
     Tuple,
+    cast,
 )
 
 from typing_extensions import deprecated
@@ -114,6 +115,29 @@ _SUPPORTED_CUSTOM_BACKEND_LOSS_FNS = frozenset({"cross_entropy"})
 _CUSTOM_BACKEND_LOSS_FN_BY_INPUT_TYPE: dict[Literal["logprobs"], types.LossFnType] = {
     "logprobs": "cross_entropy",
 }
+
+
+def _validate_loss_fn(loss_fn: object) -> None:
+    # LossFnType lists the SDK's known names, but the wire accepts strings.
+    # Keep server-defined names forward-compatible.
+    if not isinstance(loss_fn, str):
+        raise TypeError("loss_fn must be a string")
+
+
+def _prepare_loss_fn_config(
+    config: Mapping[str, float | str] | None,
+) -> dict[str, float | str] | None:
+    if config is None:
+        return None
+
+    # Snapshot and coerce the same numeric values as the protobuf encoder
+    # before reserving IDs. The caller may mutate its mapping after submission.
+    prepared: dict[str, float | str] = {}
+    for key, value in cast(Mapping[object, float | str], config).items():
+        if not isinstance(key, str):
+            raise TypeError("loss_fn_config keys must be strings")
+        prepared[key] = value if isinstance(value, str) else float(value)
+    return prepared
 
 
 def _check_loss_type_input(loss_type_input: str | None, method: str) -> None:
@@ -294,9 +318,16 @@ class TrainingClient(TelemetryProvider):
             yield _RequestChunk(current_chunk, current_chunk_bytes_count)
 
     def _chunked_requests(self, data: List[types.Datum]) -> List[_ReservedRequestChunk]:
+        # Finish chunking before reserving IDs. A local error while estimating
+        # a later datum must not leave unsent IDs, and each call needs a
+        # contiguous range when chunks from concurrent calls are dispatched.
+        chunks = list(self._chunked_requests_generator(data))
+        if not chunks:
+            raise ValueError("No data provided")
+        request_ids = self._reserve_request_ids(len(chunks))
         return [
-            _ReservedRequestChunk(self._get_request_id(), chunk.data, chunk.estimated_bytes_count)
-            for chunk in self._chunked_requests_generator(data)
+            _ReservedRequestChunk(request_id, chunk.data, chunk.estimated_bytes_count)
+            for request_id, chunk in zip(request_ids, chunks, strict=True)
         ]
 
     def forward(
@@ -315,20 +346,23 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward pass outputs and loss
 
+        Malformed loss names or configuration are rejected before reserving sequence IDs.
+
         Example:
         ```python
+        tokens = tokenizer.encode("Hello world")
         data = [types.Datum(
-            model_input=types.ModelInput.from_ints(tokenizer.encode("Hello")),
-            loss_fn_inputs={"target_tokens": types.ModelInput.from_ints(tokenizer.encode("world"))}
+            model_input=types.ModelInput.from_ints(tokens[:-1]),
+            loss_fn_inputs={"target_tokens": tokens[1:]},
         )]
         future = training_client.forward(data, "cross_entropy")
         result = await future
-        print(f"Loss: {result.loss}")
+        print(result.metrics)
         ```
         """
-        return self._run_fwd_bwd(
-            self._chunked_requests(data), loss_fn, loss_fn_config, forward_only=True
-        )
+        _validate_loss_fn(loss_fn)
+        config = _prepare_loss_fn_config(loss_fn_config)
+        return self._run_fwd_bwd(self._chunked_requests(data), loss_fn, config, forward_only=True)
 
     @deprecated(
         "DEPRECATED: TrainingClient.forward_async() is deprecated and will be removed in a "
@@ -364,11 +398,14 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward/backward outputs, loss, and gradients
 
+        Malformed loss names or configuration are rejected before reserving sequence IDs.
+
         Example:
         ```python
+        tokens = tokenizer.encode("Hello world")
         data = [types.Datum(
-            model_input=types.ModelInput.from_ints(tokenizer.encode("Hello")),
-            loss_fn_inputs={"target_tokens": types.ModelInput.from_ints(tokenizer.encode("world"))}
+            model_input=types.ModelInput.from_ints(tokens[:-1]),
+            loss_fn_inputs={"target_tokens": tokens[1:]},
         )]
 
         # Compute gradients
@@ -380,12 +417,12 @@ class TrainingClient(TelemetryProvider):
         )
 
         fwdbwd_result = await fwdbwd_future
-        print(f"Loss: {fwdbwd_result.loss}")
+        print(fwdbwd_result.metrics)
         ```
         """
-        return self._run_fwd_bwd(
-            self._chunked_requests(data), loss_fn, loss_fn_config, forward_only=False
-        )
+        _validate_loss_fn(loss_fn)
+        config = _prepare_loss_fn_config(loss_fn_config)
+        return self._run_fwd_bwd(self._chunked_requests(data), loss_fn, config, forward_only=False)
 
     def _run_fwd_bwd(
         self,
