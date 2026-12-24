@@ -406,6 +406,8 @@ class TrainingClient(TelemetryProvider):
         max_rid = requests[-1].request_id if parallel else None
         request_type = "Forward" if forward_only else "ForwardBackward"
 
+        dispatched = threading.Event()
+
         @capture_exceptions(fatal=True)
         async def _run_async():
             start_time = time.time()
@@ -457,9 +459,20 @@ class TrainingClient(TelemetryProvider):
                 # gather is safe even when serial — _take_turn orders execution.
                 futures = list(await asyncio.gather(*[_submit_chunk(chunk) for chunk in requests]))
 
+            dispatched.set()
             return await _CombinedAPIFuture(futures, combine_fwd_bwd_output_results, self.holder)
 
-        return self.holder.run_coroutine_threadsafe(_run_async())
+        future = self.holder.run_coroutine_threadsafe(_run_async())
+
+        def on_done(result: Future[types.ForwardBackwardOutput]) -> None:
+            if result.cancelled() and not dispatched.is_set():
+                # Reserved sequence IDs may never reach the server.
+                self.holder.run_coroutine_threadsafe(
+                    self._poison_request_sequence(asyncio.CancelledError())
+                )
+
+        future.future().add_done_callback(on_done)
+        return future
 
     @deprecated(
         "DEPRECATED: TrainingClient.forward_backward_async() is deprecated and will be removed "
@@ -596,7 +609,7 @@ class TrainingClient(TelemetryProvider):
                 # Missing reserved IDs cannot be skipped by the server.
                 # Turn waiters belong to the holder loop.
                 await self.holder.run_coroutine_threadsafe(
-                    self._fail_custom_requests(exc)
+                    self._poison_request_sequence(exc)
                 ).result_async()
                 raise
 
@@ -608,7 +621,7 @@ class TrainingClient(TelemetryProvider):
             # A task cancelled before it starts never enters the coroutine's try/except.
             if result.cancelled():
                 self.holder.run_coroutine_threadsafe(
-                    self._fail_custom_requests(asyncio.CancelledError())
+                    self._poison_request_sequence(asyncio.CancelledError())
                 )
 
         future.future().add_done_callback(on_done)
@@ -723,7 +736,7 @@ class TrainingClient(TelemetryProvider):
         backward_result.metrics["surrogate_loss:sum"] = surrogate_loss_sum
         return backward_result
 
-    async def _fail_custom_requests(self, error: BaseException) -> None:
+    async def _poison_request_sequence(self, error: BaseException) -> None:
         if self._request_error is None:
             self._request_error = error
         for waiters in self._turn_waiters.values():
