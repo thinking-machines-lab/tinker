@@ -21,6 +21,7 @@ from typing import (
     Mapping,
     NamedTuple,
     Tuple,
+    cast,
 )
 
 from typing_extensions import deprecated
@@ -121,6 +122,22 @@ def _validate_loss_fn(loss_fn: object) -> None:
     # Keep server-defined names forward-compatible.
     if not isinstance(loss_fn, str):
         raise TypeError("loss_fn must be a string")
+
+
+def _prepare_loss_fn_config(
+    config: Mapping[str, float | str] | None,
+) -> dict[str, float | str] | None:
+    if config is None:
+        return None
+
+    # Snapshot and coerce the same numeric values as the protobuf encoder
+    # before reserving IDs. The caller may mutate its mapping after submission.
+    prepared: dict[str, float | str] = {}
+    for key, value in cast(Mapping[object, float | str], config).items():
+        if not isinstance(key, str):
+            raise TypeError("loss_fn_config keys must be strings")
+        prepared[key] = value if isinstance(value, str) else float(value)
+    return prepared
 
 
 def _check_loss_type_input(loss_type_input: str | None, method: str) -> None:
@@ -329,7 +346,7 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward pass outputs and loss
 
-        Raises `TypeError` before submitting a request if `loss_fn` is not a string.
+        Malformed loss names or configuration are rejected before reserving sequence IDs.
 
         Example:
         ```python
@@ -343,9 +360,8 @@ class TrainingClient(TelemetryProvider):
         ```
         """
         _validate_loss_fn(loss_fn)
-        return self._run_fwd_bwd(
-            self._chunked_requests(data), loss_fn, loss_fn_config, forward_only=True
-        )
+        config = _prepare_loss_fn_config(loss_fn_config)
+        return self._run_fwd_bwd(self._chunked_requests(data), loss_fn, config, forward_only=True)
 
     @deprecated(
         "DEPRECATED: TrainingClient.forward_async() is deprecated and will be removed in a "
@@ -381,7 +397,7 @@ class TrainingClient(TelemetryProvider):
         Returns:
         - `APIFuture` containing the forward/backward outputs, loss, and gradients
 
-        Raises `TypeError` before submitting a request if `loss_fn` is not a string.
+        Malformed loss names or configuration are rejected before reserving sequence IDs.
 
         Example:
         ```python
@@ -403,9 +419,8 @@ class TrainingClient(TelemetryProvider):
         ```
         """
         _validate_loss_fn(loss_fn)
-        return self._run_fwd_bwd(
-            self._chunked_requests(data), loss_fn, loss_fn_config, forward_only=False
-        )
+        config = _prepare_loss_fn_config(loss_fn_config)
+        return self._run_fwd_bwd(self._chunked_requests(data), loss_fn, config, forward_only=False)
 
     def _run_fwd_bwd(
         self,

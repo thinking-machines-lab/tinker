@@ -68,6 +68,7 @@ class _RecordingHolder:
         self, *, request: types.ForwardBackwardRequest, forward_only: bool
     ) -> types.UntypedAPIFuture:
         del forward_only
+        forward_backward_request_to_proto(request).SerializeToString()
         self.requests.append(request)
         return types.UntypedAPIFuture(request_id=str(request.seq_id))
 
@@ -118,6 +119,37 @@ async def test_invalid_loss_fn_does_not_consume_sequence_ids(method: str, parall
 
     assert sorted(cast(int, r.seq_id) for r in holder.requests) == [1, 2, 3, 4]
     assert all(r.forward_backward_input.loss_fn == "cross_entropy" for r in holder.requests)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["forward", "forward_backward"])
+@pytest.mark.parametrize("parallel", [False, True])
+async def test_invalid_loss_config_does_not_consume_sequence_ids(
+    method: str, parallel: bool
+) -> None:
+    client, holder = _training_client(parallel)
+    operation = getattr(client, method)
+    data = [_datum(), _datum()]
+
+    with pytest.raises(TypeError):
+        operation(data, "cross_entropy", {"clip_low_threshold": object()})
+    with pytest.raises(TypeError, match="keys must be strings"):
+        operation(data, "cross_entropy", {10: 0.25})
+    assert client._request_id_counter == 0
+    assert holder.requests == []
+
+    config = {"clip_low_threshold": 0.25, "mode": "future_server_option"}
+    with mock.patch.object(_APIFuture, "_result_async", _fake_result):
+        future = operation(data, "cross_entropy", config)
+        config["mode"] = "changed_after_submission"
+        await asyncio.wait_for(future.result_async(), timeout=5)
+
+    assert sorted(cast(int, r.seq_id) for r in holder.requests) == [1, 2]
+    for request in holder.requests:
+        proto = forward_backward_request_to_proto(request)
+        assert proto.loss_fn_config["clip_low_threshold"] == 0.25
+        assert proto.loss_fn_config_v2["clip_low_threshold"].number == 0.25
+        assert proto.loss_fn_config_v2["mode"].text == "future_server_option"
 
 
 @pytest.mark.asyncio
