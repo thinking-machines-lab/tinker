@@ -128,3 +128,13 @@ def test_datum_accepts_sparse_bfloat16_weights() -> None:
     assert encoded.sparse_crow_indices == [0, 0, 1, 1, 2]
     assert encoded.sparse_col_indices == [3, 2]
     torch.testing.assert_close(encoded.to_torch(), weights.float())
+
+
+@pytest.mark.parametrize("tensor_data_type", [TensorData, PydanticTensorData])
+def test_sparse_bfloat16_values_are_widened_before_nonzero_pad_shift(tensor_data_type) -> None:
+    dense = torch.full((4, 8), 128, dtype=torch.bfloat16)
+    dense[1, 3] = 0.125
+    encoded = tensor_data_type.from_torch_sparse(dense, pad_value=128)
+    assert encoded.sparse_crow_indices == [0, 0, 1, 1, 1]
+    assert encoded.data == [0.125]
+    torch.testing.assert_close(encoded.to_torch(pad_value=128), dense.float())

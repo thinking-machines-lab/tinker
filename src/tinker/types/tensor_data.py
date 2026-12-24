@@ -123,6 +123,9 @@ class TensorData:
         if tensor.ndim != 2:
             return cls.from_torch(tensor)
 
+        if tensor.dtype == torch.bfloat16:
+            tensor = tensor.float()
+
         # torch's CSR layout treats 0 as the implicit value, so encode the
         # offset from pad_value and add it back to the stored values.
         shifted = tensor - pad_value if pad_value != 0 else tensor
@@ -141,8 +144,6 @@ class TensorData:
         values = sparse_csr.values()
         if pad_value != 0:
             values = values + pad_value
-        if values.dtype == torch.bfloat16:
-            values = values.float()
         return cls(
             data=values.numpy(),
             dtype=_convert_torch_dtype_to_tensor(tensor.dtype),
