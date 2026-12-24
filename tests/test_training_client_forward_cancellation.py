@@ -99,6 +99,32 @@ async def test_cancelling_a_queued_forward_fails_the_next_request() -> None:
 
 
 @pytest.mark.asyncio
+async def test_active_dispatch_poison_precedes_releasing_its_turn() -> None:
+    client, holder, datum = _client()
+    deferred = []
+    with mock.patch.object(_APIFuture, "_result_async", _completed_response):
+        first = client.forward([datum], "cross_entropy")
+        await asyncio.wait_for(holder.dispatch_entered.wait(), timeout=1)
+        following = client.forward_backward([datum], "cross_entropy")
+        async with asyncio.timeout(1):
+            while not client._turn_waiters:
+                await asyncio.sleep(0)
+
+        # Delay the callback's holder-loop notification to exercise turn release first.
+        try:
+            with mock.patch.object(holder, "run_coroutine_threadsafe", side_effect=deferred.append):
+                assert first.future().cancel()
+            holder.allow_dispatch.set()
+            with pytest.raises(RuntimeError, match="TrainingClient is poisoned"):
+                await asyncio.wait_for(following.result_async(), timeout=0.3)
+        finally:
+            for notification in deferred:
+                notification.close()
+
+        assert holder.submitted == []
+
+
+@pytest.mark.asyncio
 async def test_cancelling_before_the_forward_coroutine_starts_fails_the_next_request() -> None:
     client, holder, datum = _client()
     holder.allow_dispatch.set()

@@ -431,10 +431,17 @@ class TrainingClient(TelemetryProvider):
                 turn_min = min_rid if parallel else chunk.request_id
                 turn_max = max_rid if parallel else None
                 async with self._take_turn(turn_min, turn_max):
-                    async with self.holder.fwdbwd_dispatch_rate_limit(chunk.estimated_bytes_count):
-                        untyped_future = await self.holder.execute_with_retries(
-                            _send_request, chunk.request_id, chunk.data
-                        )
+                    try:
+                        async with self.holder.fwdbwd_dispatch_rate_limit(
+                            chunk.estimated_bytes_count
+                        ):
+                            untyped_future = await self.holder.execute_with_retries(
+                                _send_request, chunk.request_id, chunk.data
+                            )
+                    except asyncio.CancelledError as error:
+                        # Poison the sequence before this turn wakes its successor.
+                        await self._poison_request_sequence(error)
+                        raise
                     return _APIFuture(
                         types.ForwardBackwardOutput,
                         self.holder,
