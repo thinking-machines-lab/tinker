@@ -350,13 +350,14 @@ class TrainingClient(TelemetryProvider):
 
         Example:
         ```python
+        tokens = tokenizer.encode("Hello world")
         data = [types.Datum(
-            model_input=types.ModelInput.from_ints(tokenizer.encode("Hello")),
-            loss_fn_inputs={"target_tokens": types.ModelInput.from_ints(tokenizer.encode("world"))}
+            model_input=types.ModelInput.from_ints(tokens[:-1]),
+            loss_fn_inputs={"target_tokens": tokens[1:]},
         )]
         future = training_client.forward(data, "cross_entropy")
         result = await future
-        print(f"Loss: {result.loss}")
+        print(result.metrics)
         ```
         """
         _validate_loss_fn(loss_fn)
@@ -401,9 +402,10 @@ class TrainingClient(TelemetryProvider):
 
         Example:
         ```python
+        tokens = tokenizer.encode("Hello world")
         data = [types.Datum(
-            model_input=types.ModelInput.from_ints(tokenizer.encode("Hello")),
-            loss_fn_inputs={"target_tokens": types.ModelInput.from_ints(tokenizer.encode("world"))}
+            model_input=types.ModelInput.from_ints(tokens[:-1]),
+            loss_fn_inputs={"target_tokens": tokens[1:]},
         )]
 
         # Compute gradients
@@ -415,7 +417,7 @@ class TrainingClient(TelemetryProvider):
         )
 
         fwdbwd_result = await fwdbwd_future
-        print(f"Loss: {fwdbwd_result.loss}")
+        print(fwdbwd_result.metrics)
         ```
         """
         _validate_loss_fn(loss_fn)
