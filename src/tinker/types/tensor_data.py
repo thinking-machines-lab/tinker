@@ -141,6 +141,8 @@ class TensorData:
         values = sparse_csr.values()
         if pad_value != 0:
             values = values + pad_value
+        if values.dtype == torch.bfloat16:
+            values = values.float()
         return cls(
             data=values.numpy(),
             dtype=_convert_torch_dtype_to_tensor(tensor.dtype),

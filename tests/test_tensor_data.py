@@ -111,3 +111,20 @@ def test_pad_value_must_be_an_integer(pad_value: object) -> None:
     )
     with pytest.raises(TypeError, match="integer"):
         td.to_torch(pad_value=pad_value)  # type: ignore[arg-type]
+
+
+def test_datum_accepts_sparse_bfloat16_weights() -> None:
+    from tinker import types
+
+    weights = torch.zeros((4, 8), dtype=torch.bfloat16)
+    weights[1, 3] = -0.5
+    weights[3, 2] = 1.25
+    datum = types.Datum(
+        model_input=types.ModelInput.from_ints([1, 2, 3, 4]),
+        loss_fn_inputs={"weights": weights},
+    )
+    encoded = datum.loss_fn_inputs["weights"]
+    assert encoded.dtype == "float32"
+    assert encoded.sparse_crow_indices == [0, 0, 1, 1, 2]
+    assert encoded.sparse_col_indices == [3, 2]
+    torch.testing.assert_close(encoded.to_torch(), weights.float())
