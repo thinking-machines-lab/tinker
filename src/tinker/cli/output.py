@@ -196,10 +196,10 @@ def format_timestamp(dt: Union[datetime, str, None]) -> str:
             return f"{prefix}{weeks} week{'s' if weeks > 1 else ''}{suffix}"
         elif delta.days > 0:
             return f"{prefix}{delta.days} day{'s' if delta.days > 1 else ''}{suffix}"
-        elif total_seconds > 3600:
+        elif total_seconds >= 3600:
             hours = total_seconds // 3600
             return f"{prefix}{hours} hour{'s' if hours > 1 else ''}{suffix}"
-        elif total_seconds > 60:
+        elif total_seconds >= 60:
             minutes = total_seconds // 60
             return f"{prefix}{minutes} minute{'s' if minutes > 1 else ''}{suffix}"
         else:

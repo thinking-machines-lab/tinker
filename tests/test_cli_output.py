@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from tinker.cli.output import format_bool, format_size, format_timestamp
 
@@ -26,6 +27,15 @@ class TestFormatTimestamp:
         now = datetime.now(timezone.utc)
         dt = now + timedelta(seconds=30)
         assert format_timestamp(dt) == "in less than a minute"
+
+    def test_exact_minute_and_hour_boundaries(self) -> None:
+        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        with patch("datetime.datetime", wraps=datetime) as clock:
+            clock.now.return_value = now
+            for seconds, unit in [(60, "minute"), (3600, "hour")]:
+                delta = timedelta(seconds=seconds)
+                assert format_timestamp(now - delta) == f"1 {unit} ago"
+                assert format_timestamp(now + delta) == f"in 1 {unit}"
 
     def test_minutes_ago(self) -> None:
         """Times a few minutes in the past."""
