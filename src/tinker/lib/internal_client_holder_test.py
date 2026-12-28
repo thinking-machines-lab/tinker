@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from tinker._exceptions import APIStatusError
+from tinker._exceptions import APIStatusError, TinkerError
 from tinker.lib._auth_token_provider import ApiKeyAuthProvider, AuthTokenProvider
 from tinker.lib.client_connection_pool_type import ClientConnectionPoolType
 from tinker.lib.internal_client_holder import ClientConnectionPool, InternalClientHolder
@@ -321,6 +321,30 @@ def test_default_headers_overrides_apply_over_env_headers(
         "CF-Access-Client-Id": "override-id",
         "X-Tenant-Id": "t",
     }
+
+
+def test_extra_headers_env_var_applies_under_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TINKER_EXTRA_HEADERS", '{"Modal-Key": "env-key", "Modal-Secret": "s"}')
+    monkeypatch.setenv("CLOUDFLARE_ACCESS_CLIENT_ID", "cf-id")
+    monkeypatch.delenv("CLOUDFLARE_ACCESS_CLIENT_SECRET", raising=False)
+    holder = _make_holder(
+        api_key="tml-test", default_headers_overrides={"Modal-Key": "override-key"}
+    )
+    assert holder._constructor_kwargs["default_headers"] == {
+        "Modal-Key": "override-key",
+        "Modal-Secret": "s",
+        "CF-Access-Client-Id": "cf-id",
+    }
+
+
+@pytest.mark.parametrize("value", ["Modal-Key: hunter2", '["hunter2"]', '{"hunter2": 1}'])
+def test_invalid_extra_headers_env_var_raises_without_echoing_it(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("TINKER_EXTRA_HEADERS", value)
+    with pytest.raises(TinkerError, match="TINKER_EXTRA_HEADERS") as exc_info:
+        _make_holder(api_key="tml-test")
+    assert "hunter2" not in str(exc_info.value)
 
 
 def test_shadow_holder_construction_does_not_exchange_jwt() -> None:

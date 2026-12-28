@@ -248,8 +248,26 @@ class BytesSemaphore:
             self._release_task = asyncio.create_task(self._release())
 
 
+def _get_extra_headers() -> dict[str, str]:
+    """Headers from TINKER_EXTRA_HEADERS, a JSON object of header names to string values."""
+    raw = os.environ.get("TINKER_EXTRA_HEADERS")
+    if not raw:
+        return {}
+    try:
+        headers = json.loads(raw)
+    except json.JSONDecodeError:
+        headers = None
+    if not isinstance(headers, dict) or not all(isinstance(v, str) for v in headers.values()):
+        # The value usually holds credentials, so keep it out of the message and the traceback.
+        raise TinkerError(
+            "TINKER_EXTRA_HEADERS must be a JSON object of header names to string values, "
+            'for example \'{"X-Gateway-Key": "..."}\'.'
+        )
+    return headers
+
+
 def _get_default_headers() -> dict[str, str]:
-    headers = {}
+    headers = _get_extra_headers()
     if client_id := os.environ.get("CLOUDFLARE_ACCESS_CLIENT_ID"):
         headers["CF-Access-Client-Id"] = client_id
     if client_secret := os.environ.get("CLOUDFLARE_ACCESS_CLIENT_SECRET"):
