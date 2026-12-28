@@ -61,7 +61,8 @@ class ServiceClient(TelemetryProvider):
         api_key: The Tinker API key. Defaults to the `TINKER_API_KEY` environment
             variable, then to the stored credentials.
         default_headers_overrides: Headers sent with every request, on top of the ones
-            the SDK derives from environment variables.
+            the SDK derives from environment variables. To add headers without changing
+            code, set `TINKER_EXTRA_HEADERS` to a JSON object of header names to values.
         **kwargs: Unsupported and ignored, with a warning. Passing them will be an
             error in a future version of the SDK.
 
